@@ -2,6 +2,7 @@ package br.edu.ucsal.campus.controller;
 
 import br.edu.ucsal.campus.dto.DTOAlunoRequest;
 import br.edu.ucsal.campus.dto.DTOAlunoResponse;
+import br.edu.ucsal.campus.dto.DTOAlunoPerfilRequest;
 import br.edu.ucsal.campus.dto.DTOInscricaoResponse;
 import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.SituacaoAcademica;
@@ -11,6 +12,9 @@ import br.edu.ucsal.campus.service.InscricaoService;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
+import jakarta.validation.Valid;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -93,6 +97,29 @@ public class AlunoController {
 
         return ResponseEntity.ok(
                 alunoService.buscarPorUsuarioId(usuario.id())
+        );
+    }
+
+
+    // RF05 - Atualiza nome e descrição do próprio aluno.
+    @PatchMapping("/me/perfil")
+    public ResponseEntity<DTOAlunoResponse> atualizarMeuPerfil(
+            @Valid @RequestBody DTOAlunoPerfilRequest request,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+
+        return ResponseEntity.ok(
+                alunoService.atualizarMeuPerfil(usuario.id(), request, usuario)
+        );
+    }
+
+    // RF05 - Envia/substitui a foto de perfil do próprio aluno.
+    @PostMapping(value = "/me/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<DTOAlunoResponse> atualizarMinhaFoto(
+            @RequestParam("arquivo") MultipartFile arquivo,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+
+        return ResponseEntity.ok(
+                alunoService.atualizarMinhaFoto(usuario.id(), arquivo, usuario)
         );
     }
 

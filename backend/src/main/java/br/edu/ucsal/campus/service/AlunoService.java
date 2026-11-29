@@ -2,6 +2,7 @@ package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOAlunoRequest;
 import br.edu.ucsal.campus.dto.DTOAlunoResponse;
+import br.edu.ucsal.campus.dto.DTOAlunoPerfilRequest;
 import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Aluno;
@@ -21,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Set;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class AlunoService {
@@ -30,19 +32,22 @@ public class AlunoService {
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuditoriaService auditoriaService;
+    private final FotoPerfilStorageService fotoPerfilStorageService;
 
     public AlunoService(
             AlunoRepository alunoRepository,
             CursoRepository cursoRepository,
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            FotoPerfilStorageService fotoPerfilStorageService) {
 
         this.alunoRepository = alunoRepository;
         this.cursoRepository = cursoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.auditoriaService = auditoriaService;
+        this.fotoPerfilStorageService = fotoPerfilStorageService;
     }
 
     @Transactional(readOnly = true)
@@ -217,6 +222,91 @@ public class AlunoService {
                         ));
 
         return DTOAlunoResponse.de(aluno);
+    }
+
+
+    // Atualiza os campos editáveis do perfil do próprio aluno.
+    @Transactional
+    public DTOAlunoResponse atualizarMeuPerfil(
+            Long usuarioId,
+            DTOAlunoPerfilRequest request,
+            UsuarioAutenticado usuarioAutenticado) {
+
+        if (usuarioAutenticado == null || !usuarioAutenticado.id().equals(usuarioId)) {
+            throw new AccessDeniedException(
+                    "Você só pode atualizar o próprio perfil"
+            );
+        }
+
+        if (request == null || request.nome() == null || request.nome().isBlank()) {
+            throw new IllegalArgumentException("O nome é obrigatório");
+        }
+
+        Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException(
+                        "Perfil de aluno não encontrado"
+                ));
+
+        Usuario usuario = aluno.getUsuario();
+        String nomeAnterior = usuario.getNome();
+        String descricaoAnterior = aluno.getDescricao();
+
+        usuario.setNome(request.nome().trim());
+        aluno.setDescricao(request.descricao() == null
+                ? null
+                : request.descricao().trim());
+
+        usuarioRepository.save(usuario);
+        Aluno atualizado = alunoRepository.save(aluno);
+
+        auditoriaService.registrar(
+                usuarioAutenticado,
+                "ATUALIZAR_PERFIL",
+                "ALUNO",
+                aluno.getId(),
+                "Nome: " + nomeAnterior + "; descrição: " + descricaoAnterior,
+                "Nome: " + usuario.getNome() + "; descrição: " + aluno.getDescricao(),
+                "Aluno atualizou o próprio perfil"
+        );
+
+        return DTOAlunoResponse.de(atualizado);
+    }
+
+    // Recebe a foto, armazena no Cloudinary e salva somente a URL no banco.
+    @Transactional
+    public DTOAlunoResponse atualizarMinhaFoto(
+            Long usuarioId,
+            MultipartFile arquivo,
+            UsuarioAutenticado usuarioAutenticado) {
+
+        if (usuarioAutenticado == null || !usuarioAutenticado.id().equals(usuarioId)) {
+            throw new AccessDeniedException(
+                    "Você só pode atualizar a própria foto"
+            );
+        }
+
+        Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
+                .orElseThrow(() -> new NaoEncontradoException(
+                        "Perfil de aluno não encontrado"
+                ));
+
+        String fotoAnterior = aluno.getFotoUrl();
+        String novaFotoUrl = fotoPerfilStorageService.armazenar(arquivo);
+
+        aluno.setFotoUrl(novaFotoUrl);
+        Aluno atualizado = alunoRepository.save(aluno);
+
+        auditoriaService.registrar(
+                usuarioAutenticado,
+                "ATUALIZAR_FOTO_PERFIL",
+                "ALUNO",
+                aluno.getId(),
+                "Foto anterior: " + fotoAnterior,
+                "Nova foto: " + novaFotoUrl,
+                "Aluno substituiu a foto do próprio perfil"
+        );
+
+        return DTOAlunoResponse.de(atualizado);
     }
 
     private boolean vazio(String s) {
