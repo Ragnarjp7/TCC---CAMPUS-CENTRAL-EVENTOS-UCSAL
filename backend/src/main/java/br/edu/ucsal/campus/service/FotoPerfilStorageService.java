@@ -29,7 +29,11 @@ public class FotoPerfilStorageService {
         this.cloudinary = cloudinary;
     }
 
-    public String armazenar(MultipartFile arquivo) {
+    public record FotoArmazenada(String url, String publicId) {
+    }
+
+    public FotoArmazenada armazenar(MultipartFile arquivo) {
+
         byte[] bytes = validar(arquivo);
 
         try {
@@ -50,14 +54,20 @@ public class FotoPerfilStorageService {
             );
 
             Object url = resultado.get("secure_url");
+            Object publicId = resultado.get("public_id");
 
-            if (url == null || url.toString().isBlank()) {
+            if (url == null || url.toString().isBlank()
+                    || publicId == null || publicId.toString().isBlank()) {
+
                 throw new IllegalStateException(
-                        "O serviço de imagens não retornou a URL da foto"
+                        "O Cloudinary não retornou os dados necessários da imagem"
                 );
             }
 
-            return url.toString();
+            return new FotoArmazenada(
+                    url.toString(),
+                    publicId.toString()
+            );
 
         } catch (IOException ex) {
             throw new IllegalStateException(
@@ -66,6 +76,33 @@ public class FotoPerfilStorageService {
         } catch (RuntimeException ex) {
             throw new IllegalStateException(
                     "Ocorreu um erro ao armazenar a foto no Cloudinary", ex
+            );
+        }
+    }
+
+    public void excluir(String publicId) {
+
+        if (publicId == null || publicId.isBlank()) {
+            return;
+        }
+
+        try {
+            Map<?, ?> resultado = cloudinary.uploader().destroy(
+                    publicId,
+                    ObjectUtils.asMap("resource_type", "image")
+            );
+
+            Object status = resultado.get("result");
+
+            if (!"ok".equals(status)) {
+                throw new IllegalStateException(
+                        "O Cloudinary não confirmou a exclusão da imagem"
+                );
+            }
+
+        } catch (Exception ex) {
+            throw new IllegalStateException(
+                    "Não foi possível remover a imagem do Cloudinary", ex
             );
         }
     }
@@ -88,6 +125,7 @@ public class FotoPerfilStorageService {
 
         if (contentType == null
                 || !TIPOS_PERMITIDOS.contains(contentType.toLowerCase(Locale.ROOT))) {
+
             throw new IllegalArgumentException(
                     "Formato inválido. Envie uma imagem JPG, JPEG ou PNG"
             );
@@ -98,6 +136,7 @@ public class FotoPerfilStorageService {
         if (nome == null || !(nome.toLowerCase(Locale.ROOT).endsWith(".jpg")
                 || nome.toLowerCase(Locale.ROOT).endsWith(".jpeg")
                 || nome.toLowerCase(Locale.ROOT).endsWith(".png"))) {
+
             throw new IllegalArgumentException(
                     "A extensão do arquivo deve ser JPG, JPEG ou PNG"
             );

@@ -27,289 +27,302 @@ import org.springframework.web.multipart.MultipartFile;
 @Service
 public class AlunoService {
 
-    private final AlunoRepository alunoRepository;
-    private final CursoRepository cursoRepository;
-    private final UsuarioRepository usuarioRepository;
-    private final PasswordEncoder passwordEncoder;
-    private final AuditoriaService auditoriaService;
-    private final FotoPerfilStorageService fotoPerfilStorageService;
+        private final AlunoRepository alunoRepository;
+        private final CursoRepository cursoRepository;
+        private final UsuarioRepository usuarioRepository;
+        private final PasswordEncoder passwordEncoder;
+        private final AuditoriaService auditoriaService;
+        private final FotoPerfilStorageService fotoPerfilStorageService;
 
-    public AlunoService(
-            AlunoRepository alunoRepository,
-            CursoRepository cursoRepository,
-            UsuarioRepository usuarioRepository,
-            PasswordEncoder passwordEncoder,
-            AuditoriaService auditoriaService,
-            FotoPerfilStorageService fotoPerfilStorageService) {
+        public AlunoService(
+                        AlunoRepository alunoRepository,
+                        CursoRepository cursoRepository,
+                        UsuarioRepository usuarioRepository,
+                        PasswordEncoder passwordEncoder,
+                        AuditoriaService auditoriaService,
+                        FotoPerfilStorageService fotoPerfilStorageService) {
 
-        this.alunoRepository = alunoRepository;
-        this.cursoRepository = cursoRepository;
-        this.usuarioRepository = usuarioRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.auditoriaService = auditoriaService;
-        this.fotoPerfilStorageService = fotoPerfilStorageService;
-    }
-
-    @Transactional(readOnly = true)
-    public List<DTOAlunoResponse> listarTodos() {
-        return alunoRepository.findAllCompleto()
-                .stream()
-                .map(DTOAlunoResponse::de)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public DTOAlunoResponse buscarPorId(Long id) {
-        Aluno aluno = alunoRepository.findById(id)
-                .orElseThrow(() ->
-                        new NaoEncontradoException("Aluno não encontrado"));
-
-        return DTOAlunoResponse.de(aluno);
-    }
-
-    @Transactional
-    public DTOAlunoResponse criar(DTOAlunoRequest aluno) {
-
-        if (vazio(aluno.nome())
-                || vazio(aluno.email())
-                || vazio(aluno.matricula())
-                || aluno.cursoId() == null
-                || vazio(aluno.senha())) {
-
-            throw new IllegalArgumentException(
-                    "Nome, email, matrícula, curso e senha são obrigatórios"
-            );
+                this.alunoRepository = alunoRepository;
+                this.cursoRepository = cursoRepository;
+                this.usuarioRepository = usuarioRepository;
+                this.passwordEncoder = passwordEncoder;
+                this.auditoriaService = auditoriaService;
+                this.fotoPerfilStorageService = fotoPerfilStorageService;
         }
 
-        if (!aluno.email().contains("@")) {
-            throw new IllegalArgumentException("Email inválido");
+        @Transactional(readOnly = true)
+        public List<DTOAlunoResponse> listarTodos() {
+                return alunoRepository.findAllCompleto()
+                                .stream()
+                                .map(DTOAlunoResponse::de)
+                                .toList();
         }
 
-        if (aluno.senha().length() < 6) {
-            throw new IllegalArgumentException(
-                    "A senha deve ter no mínimo 6 caracteres"
-            );
+        @Transactional(readOnly = true)
+        public DTOAlunoResponse buscarPorId(Long id) {
+                Aluno aluno = alunoRepository.findById(id)
+                                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado"));
+
+                return DTOAlunoResponse.de(aluno);
         }
 
-        if (usuarioRepository.existsByEmailIgnoreCase(
-                aluno.email().trim())) {
+        @Transactional
+        public DTOAlunoResponse criar(DTOAlunoRequest aluno) {
 
-            throw new ConflitoException(
-                    "Já existe um usuário com esse email"
-            );
+                if (vazio(aluno.nome())
+                                || vazio(aluno.email())
+                                || vazio(aluno.matricula())
+                                || aluno.cursoId() == null
+                                || vazio(aluno.senha())) {
+
+                        throw new IllegalArgumentException(
+                                        "Nome, email, matrícula, curso e senha são obrigatórios");
+                }
+
+                if (!aluno.email().contains("@")) {
+                        throw new IllegalArgumentException("Email inválido");
+                }
+
+                if (aluno.senha().length() < 6) {
+                        throw new IllegalArgumentException(
+                                        "A senha deve ter no mínimo 6 caracteres");
+                }
+
+                if (usuarioRepository.existsByEmailIgnoreCase(
+                                aluno.email().trim())) {
+
+                        throw new ConflitoException(
+                                        "Já existe um usuário com esse email");
+                }
+
+                if (alunoRepository.existsByMatricula(
+                                aluno.matricula().trim())) {
+
+                        throw new ConflitoException(
+                                        "Já existe um aluno com essa matrícula");
+                }
+
+                Curso curso = cursoRepository.findById(aluno.cursoId())
+                                .orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+
+                Usuario usuario = new Usuario();
+
+                usuario.setNome(aluno.nome().trim());
+                usuario.setEmail(aluno.email().trim());
+
+                usuario.setSenhaHash(
+                                passwordEncoder.encode(aluno.senha()));
+
+                usuario.setPapeis(Set.of(Papel.ALUNO));
+
+                usuario = usuarioRepository.save(usuario);
+
+                Aluno novoAluno = new Aluno();
+
+                novoAluno.setUsuario(usuario);
+                novoAluno.setMatricula(aluno.matricula().trim());
+                novoAluno.setCurso(curso);
+
+                return DTOAlunoResponse.de(
+                                alunoRepository.save(novoAluno));
         }
 
-        if (alunoRepository.existsByMatricula(
-                aluno.matricula().trim())) {
+        // Atualiza a situação acadêmica do aluno.
+        // Operação restrita aos perfis ADMIN e CAEX.
+        @Transactional
+        public DTOAlunoResponse atualizarSituacaoAcademica(
+                        Long alunoId,
+                        SituacaoAcademica novaSituacao,
+                        UsuarioAutenticado usuario) {
 
-            throw new ConflitoException(
-                    "Já existe um aluno com essa matrícula"
-            );
+                validarPermissaoAtualizarSituacao(usuario);
+
+                if (alunoId == null) {
+                        throw new IllegalArgumentException(
+                                        "O ID do aluno é obrigatório");
+                }
+
+                if (novaSituacao == null) {
+                        throw new IllegalArgumentException(
+                                        "A nova situação acadêmica é obrigatória");
+                }
+
+                Aluno aluno = alunoRepository.findById(alunoId)
+                                .orElseThrow(() -> new NaoEncontradoException("Aluno não encontrado"));
+
+                SituacaoAcademica situacaoAnterior = aluno.getSituacao();
+
+                if (situacaoAnterior == novaSituacao) {
+                        throw new ConflitoException(
+                                        "O aluno já possui essa situação acadêmica");
+                }
+
+                aluno.setSituacao(novaSituacao);
+
+                Aluno alunoAtualizado = alunoRepository.save(aluno);
+
+                auditoriaService.registrar(
+                                usuario,
+                                "ATUALIZAR_SITUACAO_ACADEMICA",
+                                "ALUNO",
+                                aluno.getId(),
+                                "Situação acadêmica: " + situacaoAnterior,
+                                "Situação acadêmica: " + novaSituacao,
+                                "Atualização manual da situação acadêmica do aluno "
+                                                + aluno.getMatricula());
+
+                return DTOAlunoResponse.de(alunoAtualizado);
         }
 
-        Curso curso = cursoRepository.findById(aluno.cursoId())
-                .orElseThrow(() ->
-                        new NaoEncontradoException("Curso não encontrado"));
+        private void validarPermissaoAtualizarSituacao(
+                        UsuarioAutenticado usuario) {
 
-        Usuario usuario = new Usuario();
+                if (usuario == null
+                                || usuario.papeis() == null
+                                || (!usuario.papeis().contains(Papel.ADMIN)
+                                                && !usuario.papeis().contains(Papel.CAEX))) {
 
-        usuario.setNome(aluno.nome().trim());
-        usuario.setEmail(aluno.email().trim());
-
-        usuario.setSenhaHash(
-                passwordEncoder.encode(aluno.senha())
-        );
-
-        usuario.setPapeis(Set.of(Papel.ALUNO));
-
-        usuario = usuarioRepository.save(usuario);
-
-        Aluno novoAluno = new Aluno();
-
-        novoAluno.setUsuario(usuario);
-        novoAluno.setMatricula(aluno.matricula().trim());
-        novoAluno.setCurso(curso);
-
-        return DTOAlunoResponse.de(
-                alunoRepository.save(novoAluno)
-        );
-    }
-
-    // Atualiza a situação acadêmica do aluno.
-    // Operação restrita aos perfis ADMIN e CAEX.
-    @Transactional
-    public DTOAlunoResponse atualizarSituacaoAcademica(
-            Long alunoId,
-            SituacaoAcademica novaSituacao,
-            UsuarioAutenticado usuario) {
-
-        validarPermissaoAtualizarSituacao(usuario);
-
-        if (alunoId == null) {
-            throw new IllegalArgumentException(
-                    "O ID do aluno é obrigatório"
-            );
+                        throw new AccessDeniedException(
+                                        "Você não tem permissão para atualizar a situação acadêmica");
+                }
         }
 
-        if (novaSituacao == null) {
-            throw new IllegalArgumentException(
-                    "A nova situação acadêmica é obrigatória"
-            );
+        @Transactional(readOnly = true)
+        public Long buscarIdPorUsuario(Long usuarioId) {
+
+                return alunoRepository.findByUsuarioId(usuarioId)
+                                .orElseThrow(() -> new NaoEncontradoException(
+                                                "Perfil de aluno não encontrado"))
+                                .getId();
         }
 
-        Aluno aluno = alunoRepository.findById(alunoId)
-                .orElseThrow(() ->
-                        new NaoEncontradoException("Aluno não encontrado"));
+        @Transactional(readOnly = true)
+        public DTOAlunoResponse buscarPorUsuarioId(Long usuarioId) {
 
-        SituacaoAcademica situacaoAnterior = aluno.getSituacao();
+                Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
+                                .orElseThrow(() -> new NaoEncontradoException(
+                                                "Perfil de aluno não encontrado"));
 
-        if (situacaoAnterior == novaSituacao) {
-            throw new ConflitoException(
-                    "O aluno já possui essa situação acadêmica"
-            );
+                return DTOAlunoResponse.de(aluno);
         }
 
-        aluno.setSituacao(novaSituacao);
+        // Atualiza somente os campos enviados pelo aluno.
+        @Transactional
+        public DTOAlunoResponse atualizarMeuPerfil(
+                        Long usuarioId,
+                        DTOAlunoPerfilRequest request,
+                        UsuarioAutenticado usuarioAutenticado) {
 
-        Aluno alunoAtualizado = alunoRepository.save(aluno);
+                if (usuarioAutenticado == null
+                                || !usuarioAutenticado.id().equals(usuarioId)) {
 
-        auditoriaService.registrar(
-                usuario,
-                "ATUALIZAR_SITUACAO_ACADEMICA",
-                "ALUNO",
-                aluno.getId(),
-                "Situação acadêmica: " + situacaoAnterior,
-                "Situação acadêmica: " + novaSituacao,
-                "Atualização manual da situação acadêmica do aluno "
-                        + aluno.getMatricula()
-        );
+                        throw new AccessDeniedException(
+                                        "Você só pode atualizar o próprio perfil");
+                }
 
-        return DTOAlunoResponse.de(alunoAtualizado);
-    }
+                if (request == null
+                                || (request.nome() == null && request.descricao() == null)) {
 
-    private void validarPermissaoAtualizarSituacao(
-            UsuarioAutenticado usuario) {
+                        throw new IllegalArgumentException(
+                                        "Informe pelo menos um campo para atualizar");
+                }
 
-        if (usuario == null
-                || usuario.papeis() == null
-                || (!usuario.papeis().contains(Papel.ADMIN)
-                && !usuario.papeis().contains(Papel.CAEX))) {
+                if (request.nome() != null && request.nome().isBlank()) {
+                        throw new IllegalArgumentException(
+                                        "O nome não pode ficar vazio");
+                }
 
-            throw new AccessDeniedException(
-                    "Você não tem permissão para atualizar a situação acadêmica"
-            );
-        }
-    }
+                Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
+                                .orElseThrow(() -> new NaoEncontradoException(
+                                                "Perfil de aluno não encontrado"));
 
-    @Transactional(readOnly = true)
-    public Long buscarIdPorUsuario(Long usuarioId) {
+                Usuario usuario = aluno.getUsuario();
 
-        return alunoRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() ->
-                        new NaoEncontradoException(
-                                "Perfil de aluno não encontrado"
-                        ))
-                .getId();
-    }
+                String nomeAnterior = usuario.getNome();
+                String descricaoAnterior = aluno.getDescricao();
 
-    @Transactional(readOnly = true)
-    public DTOAlunoResponse buscarPorUsuarioId(Long usuarioId) {
+                // Atualiza somente os campos enviados.
+                if (request.nome() != null) {
+                        usuario.setNome(request.nome().trim());
+                }
 
-        Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() ->
-                        new NaoEncontradoException(
-                                "Perfil de aluno não encontrado"
-                        ));
+                if (request.descricao() != null) {
+                        aluno.setDescricao(request.descricao().trim());
+                }
 
-        return DTOAlunoResponse.de(aluno);
-    }
+                usuarioRepository.save(usuario);
+                Aluno atualizado = alunoRepository.save(aluno);
 
+                auditoriaService.registrar(
+                                usuarioAutenticado,
+                                "ATUALIZAR_PERFIL",
+                                "ALUNO",
+                                aluno.getId(),
+                                "Nome: " + nomeAnterior
+                                                + "; descrição: " + descricaoAnterior,
+                                "Nome: " + usuario.getNome()
+                                                + "; descrição: " + aluno.getDescricao(),
+                                "Aluno atualizou o próprio perfil");
 
-    // Atualiza os campos editáveis do perfil do próprio aluno.
-    @Transactional
-    public DTOAlunoResponse atualizarMeuPerfil(
-            Long usuarioId,
-            DTOAlunoPerfilRequest request,
-            UsuarioAutenticado usuarioAutenticado) {
-
-        if (usuarioAutenticado == null || !usuarioAutenticado.id().equals(usuarioId)) {
-            throw new AccessDeniedException(
-                    "Você só pode atualizar o próprio perfil"
-            );
+                return DTOAlunoResponse.de(atualizado);
         }
 
-        if (request == null || request.nome() == null || request.nome().isBlank()) {
-            throw new IllegalArgumentException("O nome é obrigatório");
+        // Recebe a foto, armazena no Cloudinary e salva somente a URL no banco.
+        @Transactional
+        public DTOAlunoResponse atualizarMinhaFoto(
+                        Long usuarioId,
+                        MultipartFile arquivo,
+                        UsuarioAutenticado usuarioAutenticado) {
+
+                if (usuarioAutenticado == null
+                                || !usuarioAutenticado.id().equals(usuarioId)) {
+
+                        throw new AccessDeniedException(
+                                        "Você só pode atualizar a própria foto");
+                }
+
+                Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
+                                .orElseThrow(() -> new NaoEncontradoException(
+                                                "Perfil de aluno não encontrado"));
+
+                String fotoAnterior = aluno.getFotoUrl();
+
+                // Primeiro envia a nova foto ao Cloudinary.
+                FotoPerfilStorageService.FotoArmazenada fotoArmazenada = fotoPerfilStorageService.armazenar(arquivo);
+
+                try {
+                        aluno.setFotoUrl(fotoArmazenada.url());
+
+                        Aluno atualizado = alunoRepository.save(aluno);
+
+                        auditoriaService.registrar(
+                                        usuarioAutenticado,
+                                        "ATUALIZAR_FOTO_PERFIL",
+                                        "ALUNO",
+                                        aluno.getId(),
+                                        "Foto anterior: " + fotoAnterior,
+                                        "Nova foto: " + fotoArmazenada.url(),
+                                        "Aluno substituiu a foto do próprio perfil");
+
+                        return DTOAlunoResponse.de(atualizado);
+
+                } catch (RuntimeException ex) {
+
+                        // Se a atualização falhar, tenta remover a nova imagem.
+                        // A foto anterior permanece armazenada.
+                        try {
+                                fotoPerfilStorageService.excluir(
+                                                fotoArmazenada.publicId());
+
+                        } catch (RuntimeException erroExclusao) {
+                                ex.addSuppressed(erroExclusao);
+                        }
+
+                        throw ex;
+                }
         }
 
-        Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new NaoEncontradoException(
-                        "Perfil de aluno não encontrado"
-                ));
-
-        Usuario usuario = aluno.getUsuario();
-        String nomeAnterior = usuario.getNome();
-        String descricaoAnterior = aluno.getDescricao();
-
-        usuario.setNome(request.nome().trim());
-        aluno.setDescricao(request.descricao() == null
-                ? null
-                : request.descricao().trim());
-
-        usuarioRepository.save(usuario);
-        Aluno atualizado = alunoRepository.save(aluno);
-
-        auditoriaService.registrar(
-                usuarioAutenticado,
-                "ATUALIZAR_PERFIL",
-                "ALUNO",
-                aluno.getId(),
-                "Nome: " + nomeAnterior + "; descrição: " + descricaoAnterior,
-                "Nome: " + usuario.getNome() + "; descrição: " + aluno.getDescricao(),
-                "Aluno atualizou o próprio perfil"
-        );
-
-        return DTOAlunoResponse.de(atualizado);
-    }
-
-    // Recebe a foto, armazena no Cloudinary e salva somente a URL no banco.
-    @Transactional
-    public DTOAlunoResponse atualizarMinhaFoto(
-            Long usuarioId,
-            MultipartFile arquivo,
-            UsuarioAutenticado usuarioAutenticado) {
-
-        if (usuarioAutenticado == null || !usuarioAutenticado.id().equals(usuarioId)) {
-            throw new AccessDeniedException(
-                    "Você só pode atualizar a própria foto"
-            );
+        private boolean vazio(String s) {
+                return s == null || s.isBlank();
         }
-
-        Aluno aluno = alunoRepository.findByUsuarioId(usuarioId)
-                .orElseThrow(() -> new NaoEncontradoException(
-                        "Perfil de aluno não encontrado"
-                ));
-
-        String fotoAnterior = aluno.getFotoUrl();
-        String novaFotoUrl = fotoPerfilStorageService.armazenar(arquivo);
-
-        aluno.setFotoUrl(novaFotoUrl);
-        Aluno atualizado = alunoRepository.save(aluno);
-
-        auditoriaService.registrar(
-                usuarioAutenticado,
-                "ATUALIZAR_FOTO_PERFIL",
-                "ALUNO",
-                aluno.getId(),
-                "Foto anterior: " + fotoAnterior,
-                "Nova foto: " + novaFotoUrl,
-                "Aluno substituiu a foto do próprio perfil"
-        );
-
-        return DTOAlunoResponse.de(atualizado);
-    }
-
-    private boolean vazio(String s) {
-        return s == null || s.isBlank();
-    }
 }
