@@ -160,7 +160,7 @@ public class EventoService {
 
     // Professores e coordenadores podem cadastrar eventos sem vínculo com liga
     private boolean ehInstitucional(UsuarioAutenticado usuario) {
-        return temPapel(usuario, Papel.PROFESSOR, Papel.COORDENADOR);
+        return temPapel(usuario, Papel.PROFESSOR, Papel.COORDENADOR, Papel.ADMIN, Papel.CAEX);
     }
 
     private boolean ehCriador(Evento evento, UsuarioAutenticado usuario) {
@@ -342,7 +342,7 @@ public class EventoService {
         } else if (!ehInstitucional(usuario)) {
             throw new IllegalArgumentException(
                     "Informe a liga responsável pelo evento. "
-                            + "Sem liga, somente professores e coordenadores podem cadastrar eventos");
+                            + "Sem liga, somente membros oficiais da instituição podem cadastrar eventos");
         }
 
         Evento evento = new Evento();

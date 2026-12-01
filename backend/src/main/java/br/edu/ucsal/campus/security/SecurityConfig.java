@@ -61,7 +61,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/cursos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categorias", "/categorias/*").permitAll()
-                .requestMatchers(HttpMethod.POST, "/alunos").permitAll()
+                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole("CAEX", "ADMIN")
 
                 // RF27/RF29 - Acompanhamento e análise de eventos
                 // (antes de "/eventos/*", que é público)
