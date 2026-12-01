@@ -106,7 +106,7 @@ public class EventoController {
     // RF31/RF33 - Eventos disponíveis (aprovados e não encerrados), abertos a visitantes.
     // Todos os filtros são opcionais e podem ser combinados:
     // busca (título, descrição, local ou liga), categoriaId, modalidade e período (inicio/fim).
-    @GetMapping("/publicos")
+    @GetMapping("")
     public ResponseEntity<DTOPagina<DTOEventoResponse>> listarPublicos(
             @RequestParam(required = false) String busca,
             @RequestParam(required = false) Long categoriaId,

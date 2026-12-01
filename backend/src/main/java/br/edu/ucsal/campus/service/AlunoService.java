@@ -67,7 +67,9 @@ public class AlunoService {
         }
 
         @Transactional
-        public DTOAlunoResponse criar(DTOAlunoRequest aluno) {
+        public DTOAlunoResponse criar(
+                        DTOAlunoRequest aluno,
+                        UsuarioAutenticado usuario) {
 
                 if (vazio(aluno.nome())
                                 || vazio(aluno.email())
@@ -78,6 +80,11 @@ public class AlunoService {
                         throw new IllegalArgumentException(
                                         "Nome, email, matrícula, curso e senha são obrigatórios");
                 }
+
+                Curso curso = cursoRepository.findById(aluno.cursoId())
+                                .orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+
+                validarPermissaoCadastro(usuario, curso);
 
                 if (!aluno.email().contains("@")) {
                         throw new IllegalArgumentException("Email inválido");
@@ -102,24 +109,21 @@ public class AlunoService {
                                         "Já existe um aluno com essa matrícula");
                 }
 
-                Curso curso = cursoRepository.findById(aluno.cursoId())
-                                .orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+                Usuario novoUsuario = new Usuario();
 
-                Usuario usuario = new Usuario();
+                novoUsuario.setNome(aluno.nome().trim());
+                novoUsuario.setEmail(aluno.email().trim());
 
-                usuario.setNome(aluno.nome().trim());
-                usuario.setEmail(aluno.email().trim());
-
-                usuario.setSenhaHash(
+                novoUsuario.setSenhaHash(
                                 passwordEncoder.encode(aluno.senha()));
 
-                usuario.setPapeis(Set.of(Papel.ALUNO));
+                novoUsuario.setPapeis(Set.of(Papel.ALUNO));
 
-                usuario = usuarioRepository.save(usuario);
+                novoUsuario = usuarioRepository.save(novoUsuario);
 
                 Aluno novoAluno = new Aluno();
 
-                novoAluno.setUsuario(usuario);
+                novoAluno.setUsuario(novoUsuario);
                 novoAluno.setMatricula(aluno.matricula().trim());
                 novoAluno.setCurso(curso);
 
@@ -172,6 +176,32 @@ public class AlunoService {
                                                 + aluno.getMatricula());
 
                 return DTOAlunoResponse.de(alunoAtualizado);
+        }
+
+        // ADMIN cadastra em qualquer curso; o COORDENADOR só no curso que coordena.
+        private void validarPermissaoCadastro(
+                        UsuarioAutenticado usuario,
+                        Curso curso) {
+
+                if (usuario == null || usuario.papeis() == null) {
+                        throw new AccessDeniedException(
+                                        "Você não tem permissão para cadastrar alunos");
+                }
+
+                if (usuario.papeis().contains(Papel.ADMIN)) {
+                        return;
+                }
+
+                boolean coordenaOCurso = usuario.papeis().contains(Papel.COORDENADOR)
+                                && curso.getCoordenador() != null
+                                && curso.getCoordenador().getUsuario() != null
+                                && curso.getCoordenador().getUsuario().getId()
+                                                .equals(usuario.id());
+
+                if (!coordenaOCurso) {
+                        throw new AccessDeniedException(
+                                        "Você só pode cadastrar alunos do curso que coordena");
+                }
         }
 
         private void validarPermissaoAtualizarSituacao(

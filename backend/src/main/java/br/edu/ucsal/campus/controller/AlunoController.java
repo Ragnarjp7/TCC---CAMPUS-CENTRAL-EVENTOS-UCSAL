@@ -50,10 +50,11 @@ public class AlunoController {
 
     @PostMapping
     public ResponseEntity<DTOAlunoResponse> criar(
-            @RequestBody DTOAlunoRequest aluno) {
+            @RequestBody DTOAlunoRequest aluno,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(alunoService.criar(aluno));
+                .body(alunoService.criar(aluno, usuario));
     }
 
     // Atualiza a situação acadêmica de um aluno (CAEX ou ADMIN)

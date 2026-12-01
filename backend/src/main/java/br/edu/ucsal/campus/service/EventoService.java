@@ -350,15 +350,24 @@ public class EventoService {
         evento.setLiga(liga);
         evento.setCriadoPor(autor);
 
-        // Todo evento novo começa aguardando análise do CAEX
-        evento.setStatus(Evento.StatusEvento.AGUARDANDO_ANALISE);
+        // Eventos cadastrados pelo CAEX/ADMIN já nascem aprovados.
+        boolean criadoPeloCaex = ehCaex(usuario);
+
+        if (criadoPeloCaex) {
+            evento.setStatus(Evento.StatusEvento.APROVADO);
+            evento.setObservacaoCaex("Evento cadastrado diretamente pelo CAEX.");
+        } else {
+            evento.setStatus(Evento.StatusEvento.AGUARDANDO_ANALISE);
+        }
 
         Evento salvo = eventoRepository.save(evento);
 
-        notificacaoService.notificarCaex(
-                salvo,
-                "Novo evento aguardando análise: '" + salvo.getTitulo() + "'"
-                        + descreverResponsavel(salvo) + ".");
+        if (!criadoPeloCaex) {
+            notificacaoService.notificarCaex(
+                    salvo,
+                    "Novo evento aguardando análise: '" + salvo.getTitulo() + "'"
+                            + descreverResponsavel(salvo) + ".");
+        }
 
         return DTOEventoAnaliseResponse.de(salvo);
     }
