@@ -1,81 +1,124 @@
-# TCC - Campus Central de Eventos UCSAL
+# Campus Central de Eventos UCSAL
 
-Aplicativo mobile para divulgação de eventos e ligas acadêmicas da UCSAL.
+Aplicativo mobile e API para divulgação e gestão de eventos acadêmicos e ligas da UCSAL.
 
-- `backend/` - API REST em Java 21 + Spring Boot, com PostgreSQL
-- `frontend/` - aplicativo em React Native (Expo) + TypeScript
-- `postman/` - workspace do Postman para testar a API
+## Visão geral
+
+- `backend/` — API REST em Java 21, Spring Boot e PostgreSQL.
+- `frontend/` — aplicativo React Native com Expo e TypeScript.
+- `postman/` — coleção e recursos do workspace para testar a API.
+
+O sistema inclui autenticação por perfil, consulta e criação de eventos, inscrições, análise de eventos pelo CAEX, gestão de ligas e membros, notificações, publicações, confirmação de presença e certificados.
 
 ## Pré-requisitos
 
-- Java 21 (JDK)
-- PostgreSQL
-- Node.js (versão LTS) e npm
-- App **Expo Go** no celular (Android ou iOS)
+- Java 21 (JDK).
+- PostgreSQL.
+- Node.js LTS e npm.
+- Expo Go para executar o aplicativo em um dispositivo Android ou iOS.
 
 ## Backend
 
-A API lê as configurações do banco e do JWT de variáveis de ambiente.
+O backend usa PostgreSQL e executa as migrações do schema pelo Flyway ao iniciar. O Hibernate está configurado para não criar nem atualizar tabelas.
 
-| Variável | Descrição |
+### Configuração
+
+Crie o banco:
+
+```sql
+CREATE DATABASE campus;
+```
+
+Configure as variáveis de ambiente antes de iniciar a API:
+
+| Variável | Uso | Padrão |
+| --- | --- | --- |
+| `DB_URL` | URL JDBC do PostgreSQL | `jdbc:postgresql://localhost:5432/campus` |
+| `DB_USER` | Usuário do PostgreSQL | `postgres` |
+| `DB_PASSWORD` | Senha do PostgreSQL | `postgres` |
+| `JWT_SECRET` | Chave Base64 para assinar tokens; configure uma chave forte de pelo menos 32 bytes | Obrigatória |
+| `CAMPUS_SEED_ENABLED` | Ativa a criação de dados de demonstração | Desativada |
+| `CORS_ORIGINS` | Origem permitida para chamadas feitas pelo navegador | `http://localhost:8081` |
+| `MAIL_USER` e `MAIL_PASSWORD` | Credenciais SMTP, caso seja usado o envio de e-mails | Vazias |
+
+No PowerShell, a partir da raiz do repositório:
+
+```powershell
+cd backend
+$env:DB_URL="jdbc:postgresql://localhost:5432/campus"
+$env:DB_USER="postgres"
+$env:DB_PASSWORD="sua_senha"
+$env:JWT_SECRET=[Convert]::ToBase64String([byte[]](1..32 | ForEach-Object { Get-Random -Maximum 256 }))
+.\mvnw.cmd spring-boot:run
+```
+
+No Linux/macOS, dentro de `backend/`:
+
+```bash
+export DB_URL="jdbc:postgresql://localhost:5432/campus"
+export DB_USER="postgres"
+export DB_PASSWORD="sua_senha"
+export JWT_SECRET="$(openssl rand -base64 32)"
+./mvnw spring-boot:run
+```
+
+Mantenha o mesmo `JWT_SECRET` entre reinicializações para que os tokens emitidos anteriormente continuem válidos. O endpoint de verificação é <http://localhost:8082/api/health> e responde `API funcionando`.
+
+### Dados de demonstração
+
+Para criar dados iniciais, inicie o backend com `CAMPUS_SEED_ENABLED=true` e um banco sem cursos cadastrados. A carga cria cursos, contas de exemplo, uma liga e categorias de eventos. Ela não é executada novamente quando já existem cursos.
+
+Contas criadas:
+
+| E-mail | Perfil |
 | --- | --- |
-| `DB_URL` | URL JDBC do banco, ex.: `jdbc:postgresql://localhost:5432/campus` |
-| `DB_USERNAME` | usuário do PostgreSQL |
-| `DB_PASSWORD` | senha do PostgreSQL |
-| `JWT_SECRET` | chave para assinar os tokens, em Base64 (mínimo de 32 bytes) |
-| `CAMPUS_SEED_ENABLED` | `true` para criar os dados iniciais (opcional) |
-| `SEED_INITIAL_PASSWORD` | senha dos usuários criados pela carga inicial (obrigatória se a carga estiver ativa) |
+| `admin@ucsal.edu.br` | Administrador |
+| `caex@ucsal.edu.br` | CAEX |
+| `estagio@ucsal.edu.br` | Núcleo de Estágio (CEPRO) |
+| `carlos@ucsal.edu.br` | Professor e coordenador |
+| `maria@ucsal.edu.br` | Aluna e presidente da liga de exemplo |
 
-1. Crie o banco no PostgreSQL:
-
-   ```sql
-   CREATE DATABASE campus;
-   ```
-
-   As tabelas são criadas automaticamente pelo Hibernate (`ddl-auto=update`).
-
-2. Defina as variáveis e suba a API (PowerShell, dentro de `backend/`):
-
-   ```powershell
-   $env:DB_URL="jdbc:postgresql://localhost:5432/campus"
-   $env:DB_USERNAME="postgres"
-   $env:DB_PASSWORD="sua_senha"
-   $env:JWT_SECRET=[Convert]::ToBase64String([byte[]](1..32 | ForEach-Object { Get-Random -Maximum 256 }))
-   $env:CAMPUS_SEED_ENABLED="true"
-   $env:SEED_INITIAL_PASSWORD="senha123"
-
-   .\mvnw.cmd spring-boot:run
-   ```
-
-   No Linux/macOS use `export VAR=valor`, gere a chave com `openssl rand -base64 32` e rode `./mvnw spring-boot:run`.
-
-   Como a chave acima é gerada a cada execução, os tokens antigos deixam de valer quando a API reinicia. Para manter os logins, gere a chave uma vez e reutilize o mesmo valor.
-
-3. Teste: <http://localhost:8082/api/health> deve responder `API funcionando`.
-
-Com a carga inicial ativa, são criados os usuários `admin@ucsal.edu.br`, `caex@ucsal.edu.br`, `estagio@ucsal.edu.br`, `carlos@ucsal.edu.br` (professor/coordenador) e `maria@ucsal.edu.br` (aluna), todos com a senha definida em `SEED_INITIAL_PASSWORD`. A carga só roda se o banco estiver vazio.
+A senha atualmente definida pela carga inicial no código é `123456`. `SEED_INITIAL_PASSWORD` ainda não está vinculada à configuração da senha.
 
 ## Frontend
 
-Dentro de `frontend/`:
+Na pasta `frontend/`, instale as dependências e inicie o Expo:
 
 ```bash
 npm install
 npx expo start -c
 ```
 
-Escaneie o QR code com o Expo Go (o celular precisa estar na mesma rede Wi-Fi do computador). No terminal do Expo, `w` abre a versão web e `a` abre o emulador Android.
+Leia o QR code com o Expo Go. O celular e o computador precisam estar na mesma rede. No terminal do Expo, `w` abre a versão web e `a` inicia o emulador Android.
 
-### Modo mock x API
+### Modo mock e conexão com a API
 
-Sem a variável `EXPO_PUBLIC_API_URL` o app usa dados de exemplo e não precisa do backend. No login, qualquer usuário e senha funcionam: `admin` entra como administrador, `professor` como professor e os demais como aluno.
+O frontend usa o modo mock quando `EXPO_PUBLIC_API_URL` está vazio. Para isso, copie `frontend/.env.example` para `frontend/.env` e deixe a variável vazia. No mock, qualquer senha não vazia funciona; estes nomes selecionam os perfis de demonstração:
 
-Para conectar na API, crie o arquivo `frontend/.env` a partir do `.env.example`:
+| Usuário | Perfil simulado |
+| --- | --- |
+| `admin` | Administrador |
+| `caex` | CAEX |
+| `estagio` | Núcleo de Estágio |
+| `professor` | Professor |
+| `coordenador` | Professor e coordenador |
+| `presidente` | Aluno presidente de liga |
+| `ligante` | Aluno membro de liga |
 
-```
+Outros nomes entram como aluno sem vínculo de liga.
+
+Para conectar à API, defina `EXPO_PUBLIC_API_URL` no arquivo `frontend/.env`, por exemplo:
+
+```dotenv
 EXPO_PUBLIC_API_URL=http://192.168.0.10:8082
 ```
 
-- Use o **IP do computador na rede** (veja com `ipconfig`), não `localhost`: no celular, `localhost` é o próprio celular.
-- Libere a porta 8082 no firewall do Windows, se necessário.
-- Depois de alterar o `.env`, reinicie o Expo com `npx expo start -c`.
+Use o IP do computador na rede (consulte `ipconfig` no Windows), não `localhost` quando executar no celular. Se necessário, libere a porta 8082 no firewall. Para acessar pelo navegador, ajuste `CORS_ORIGINS` no backend para a origem do frontend. Reinicie o Expo após alterar o `.env`:
+
+```bash
+npx expo start -c
+```
+
+## Verificações
+
+Para executar os testes do backend, use `.\mvnw.cmd test` dentro de `backend/`. Para verificar os tipos do frontend, use `npm run typecheck` dentro de `frontend/`.
