@@ -19,7 +19,10 @@ export const FLOATING_TAB_BAR_MARGIN = 15;
 export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const rootNavigation = useNavigation();
+  // "Criar" abre a escolha entre evento e publicação
   const canCreateEvent = useCan("event:create");
+  const canCreatePost = useCan("post:create");
+  const canCreate = canCreateEvent || canCreatePost;
 
   return (
     <View
@@ -70,11 +73,11 @@ export function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarP
               </Pressable>
             );
           })}
-          {canCreateEvent && (
+          {canCreate && (
             <Pressable
               testID="tab-bar-create-event"
               accessibilityRole="button"
-              accessibilityLabel="Criar evento"
+              accessibilityLabel="Criar evento ou publicação"
               onPress={() => rootNavigation.navigate("CreateEvent")}
               className="mx-1 h-[52px] flex-1 items-center justify-center gap-0.5 rounded-[18px] border border-transparent active:opacity-80"
             >

@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.model;
 
+import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.model.enums.TipoMembroLiga;
 
@@ -17,6 +18,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+
+import java.util.Set;
 
 @Entity
 @Table(
@@ -61,6 +64,48 @@ public class MembroLiga {
         } else {
             tipoMembro = TipoMembroLiga.OCUPANTE_CARGO;
         }
+    }
+
+    // ---------- Regras de domínio ----------
+
+    public boolean isAtivo() {
+        return status == StatusMembro.ATIVO;
+    }
+
+    public boolean pertenceA(Long ligaId) {
+        return liga != null && liga.getId() != null && liga.getId().equals(ligaId);
+    }
+
+    public boolean possui(Permissao permissao) {
+        return cargo != null && cargo.possui(permissao);
+    }
+
+    public boolean isPresidente() {
+        return cargo != null && cargo.isPresidencia();
+    }
+
+    public Set<Permissao> getPermissoes() {
+        return cargo == null ? Set.of() : Set.copyOf(cargo.getPermissoes());
+    }
+
+    /**
+     * Regra anti-escalada: um membro só concede permissões que ele mesmo tem.
+     * A presidência pode conceder qualquer permissão.
+     */
+    public boolean podeConceder(Set<Permissao> permissoes) {
+        return isPresidente() || getPermissoes().containsAll(permissoes);
+    }
+
+    /**
+     * Um membro só gerencia (troca o cargo, desativa) quem está abaixo dele:
+     * nunca a si mesmo, nunca a presidência e nunca quem tem permissões que ele não tem.
+     */
+    public boolean podeGerenciar(MembroLiga alvo) {
+        return alvo != null
+                && alvo != this
+                && (id == null || !id.equals(alvo.getId()))
+                && !alvo.isPresidente()
+                && podeConceder(alvo.getPermissoes());
     }
 
     public Long getId() {

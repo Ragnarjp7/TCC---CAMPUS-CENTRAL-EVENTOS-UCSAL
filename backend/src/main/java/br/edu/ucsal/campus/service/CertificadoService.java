@@ -2,19 +2,16 @@ package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOCertificadoResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
-import br.edu.ucsal.campus.model.Aluno;
+import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Certificado;
 import br.edu.ucsal.campus.model.Evento;
-import br.edu.ucsal.campus.model.MembroLiga;
 import br.edu.ucsal.campus.model.Presenca;
-import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.Permissao;
-import br.edu.ucsal.campus.model.enums.StatusMembro;
-import br.edu.ucsal.campus.repository.AlunoRepository;
 import br.edu.ucsal.campus.repository.CertificadoRepository;
 import br.edu.ucsal.campus.repository.EventoRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
 import br.edu.ucsal.campus.repository.PresencaRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEvento;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import com.lowagie.text.Document;
@@ -32,6 +29,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,23 +43,20 @@ public class CertificadoService {
     private final CertificadoRepository certificadoRepository;
     private final PresencaRepository presencaRepository;
     private final EventoRepository eventoRepository;
-    private final AlunoRepository alunoRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final AutorizacaoEvento autorizacaoEvento;
     private final JavaMailSender mailSender;
 
     public CertificadoService(
             CertificadoRepository certificadoRepository,
             PresencaRepository presencaRepository,
             EventoRepository eventoRepository,
-            AlunoRepository alunoRepository,
-            MembroLigaRepository membroLigaRepository,
+            AutorizacaoEvento autorizacaoEvento,
             JavaMailSender mailSender) {
 
         this.certificadoRepository = certificadoRepository;
         this.presencaRepository = presencaRepository;
         this.eventoRepository = eventoRepository;
-        this.alunoRepository = alunoRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.autorizacaoEvento = autorizacaoEvento;
         this.mailSender = mailSender;
     }
 
@@ -71,7 +66,7 @@ public class CertificadoService {
             UsuarioAutenticado usuario) {
 
         Evento evento = buscarEvento(eventoId);
-        validarPermissaoEvento(evento, usuario, Permissao.REGISTRAR_PRESENCA);
+        validarEmissor(evento, usuario);
 
         if (evento.getStatus() != Evento.StatusEvento.APROVADO
                 && evento.getStatus() != Evento.StatusEvento.ENCERRADO) {
@@ -122,7 +117,7 @@ public class CertificadoService {
     public List<DTOCertificadoResponse> listarMeusCertificados(
             UsuarioAutenticado usuario) {
 
-        validarUsuarioAutenticado(usuario);
+        UsuarioAutenticado.exigir(usuario);
 
         return certificadoRepository
                 .findByPresencaUsuarioIdOrderByDataGeracaoDesc(usuario.id())
@@ -137,7 +132,7 @@ public class CertificadoService {
             UsuarioAutenticado usuario) {
 
         Evento evento = buscarEvento(eventoId);
-        validarPermissaoEvento(evento, usuario, Permissao.REGISTRAR_PRESENCA);
+        validarEmissor(evento, usuario);
 
         return certificadoRepository.findByPresencaEventoId(eventoId)
                 .stream()
@@ -150,25 +145,19 @@ public class CertificadoService {
             Long certificadoId,
             UsuarioAutenticado usuario) {
 
-        validarUsuarioAutenticado(usuario);
+        UsuarioAutenticado.exigir(usuario);
 
         Certificado certificado = certificadoRepository.findById(certificadoId)
-                .orElseThrow(() -> new ConflitoException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Certificado não encontrado"));
 
         boolean eDono = certificado.getPresenca().getUsuario() != null
-                && certificado.getPresenca().getUsuario()
-                        .getId().equals(usuario.id());
+                && usuario.ehOUsuario(certificado.getPresenca().getUsuario().getId());
 
         Evento evento = certificado.getPresenca().getEvento();
 
-        boolean administrativo = possuiPapelAdministrativo(usuario);
-
-        boolean responsavel = eResponsavelPeloEvento(
-                evento, usuario, Permissao.REGISTRAR_PRESENCA);
-
-        if (!eDono && !administrativo && !responsavel) {
-            throw new ConflitoException(
+        if (!eDono && !autorizacaoEvento.podeOperar(evento, usuario, Permissao.EMITIR_CERTIFICADO)) {
+            throw new AccessDeniedException(
                     "Você não tem permissão para baixar este certificado");
         }
 
@@ -192,7 +181,7 @@ public class CertificadoService {
             UsuarioAutenticado usuario) {
 
         Evento evento = buscarEvento(eventoId);
-        validarPermissaoEvento(evento, usuario, Permissao.REGISTRAR_PRESENCA);
+        validarEmissor(evento, usuario);
 
         List<Certificado> pendentes =
                 certificadoRepository
@@ -224,70 +213,17 @@ public class CertificadoService {
 
     private Evento buscarEvento(Long eventoId) {
         return eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new ConflitoException(
+                .orElseThrow(() -> new EventoNaoEncontradoException(
                         "Evento não encontrado"));
     }
 
-    private void validarUsuarioAutenticado(UsuarioAutenticado usuario) {
-        if (usuario == null) {
-            throw new ConflitoException(
-                    "É necessário estar autenticado");
-        }
-    }
-
-    private boolean possuiPapelAdministrativo(
-            UsuarioAutenticado usuario) {
-
-        return usuario.papeis() != null
-                && (usuario.papeis().contains(Papel.ADMIN)
-                || usuario.papeis().contains(Papel.CAEX));
-    }
-
-    private void validarPermissaoEvento(
-            Evento evento,
-            UsuarioAutenticado usuario,
-            Permissao permissao) {
-
-        validarUsuarioAutenticado(usuario);
-
-        if (!possuiPapelAdministrativo(usuario)
-                && !eResponsavelPeloEvento(evento, usuario, permissao)) {
-            throw new ConflitoException(
-                    "Você não tem permissão para executar esta operação neste evento");
-        }
-    }
-
-    private boolean eResponsavelPeloEvento(
-            Evento evento,
-            UsuarioAutenticado usuario,
-            Permissao permissao) {
-
-        if (evento.getCriadoPor() != null
-                && evento.getCriadoPor().getId().equals(usuario.id())) {
-            return true;
-        }
-
-        if (evento.getLiga() == null) {
-            return false;
-        }
-
-        Aluno aluno = alunoRepository.findByUsuarioId(usuario.id())
-                .orElse(null);
-
-        if (aluno == null) {
-            return false;
-        }
-
-        MembroLiga membro = membroLigaRepository.buscarMembroAtivo(
-                usuario.id(),
-                evento.getLiga().getId(),
-                StatusMembro.ATIVO
-        ).orElse(null);
-
-        return membro != null
-                && membro.getCargo() != null
-                && membro.getCargo().getPermissoes() != null
-                && membro.getCargo().getPermissoes().contains(permissao);
+    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da liga com EMITIR_CERTIFICADO
+    private void validarEmissor(Evento evento, UsuarioAutenticado usuario) {
+        autorizacaoEvento.exigirOperacao(
+                evento,
+                usuario,
+                Permissao.EMITIR_CERTIFICADO,
+                "Você não tem permissão para gerenciar os certificados deste evento");
     }
 
     private String obterNomeParticipante(Presenca presenca) {

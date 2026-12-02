@@ -1,22 +1,10 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import {
   Calendar,
-  CircleAlert,
   Clock,
   FileText,
   MapPin,
@@ -38,11 +26,10 @@ import { useReviewDecision, useSubmission } from "@/features/events/hooks/useSub
 import { describeProposal, parseStoredProposal } from "@/features/events/proposal";
 import { EVENT_STATUS } from "@/features/events/status";
 import type { EventSubmission, ReviewDecision } from "@/features/events/types";
+import { DecisionPanel } from "../components/DecisionPanel";
+import type { DecisionCopy } from "../components/DecisionPanel";
 
-/** Mesmo limite de DTOStatusRequest.observacao no backend. */
-const NOTE_MAX = 1000;
-
-const DECISION_COPY: Record<ReviewDecision, { title: string; action: string; confirm: string; done: string }> = {
+const DECISION_COPY: Record<ReviewDecision, DecisionCopy & { done: string }> = {
   APROVADO: {
     title: "Aprovar evento",
     action: "Aprovar",
@@ -109,8 +96,6 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
   const canReview = useCan("event:review");
   const query = useSubmission(eventId);
   const decision = useReviewDecision(eventId);
-  const [note, setNote] = useState("");
-  const [noteError, setNoteError] = useState<string | null>(null);
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: canReview ? "Análise do evento" : "Proposta do evento" });
@@ -138,29 +123,24 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
   const ended = hasEnded(s);
   const canDecide = canReview && s.status === "AGUARDANDO_ANALISE";
 
-  const decide = (choice: ReviewDecision) => {
-    if (!note.trim()) {
-      setNoteError("Escreva a justificativa da decisão. Ela será enviada ao responsável.");
-      return;
-    }
-    setNoteError(null);
-    const copy = DECISION_COPY[choice];
-    Alert.alert(copy.title, copy.confirm, [
-      { text: "Voltar", style: "cancel" },
+  const decide = (choice: ReviewDecision, note: string) =>
+    decision.mutate(
+      { decision: choice, note },
       {
-        text: copy.action,
-        style: choice === "REJEITADO" ? "destructive" : "default",
-        onPress: () =>
-          decision.mutate(
-            { decision: choice, note },
-            {
-              onSuccess: () => Alert.alert("Decisão registrada", copy.done, [{ text: "OK", onPress: () => navigation.goBack() }]),
-              onError: (error) => Alert.alert("Não foi possível registrar a decisão", getErrorMessage(error)),
-            },
-          ),
+        onSuccess: () => {
+          if (Platform.OS === "web") {
+            window.alert(`Decisão registrada\n\n${DECISION_COPY[choice].done}`);
+            navigation.goBack();
+            return;
+          }
+          Alert.alert("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]);
+        },
+        onError: (error) => {
+          if (Platform.OS === "web") window.alert(`Não foi possível registrar a decisão\n\n${getErrorMessage(error)}`);
+          else Alert.alert("Não foi possível registrar a decisão", getErrorMessage(error));
+        },
       },
-    ]);
-  };
+    );
 
   const pending = decision.isPending ? decision.variables?.decision : undefined;
 
@@ -239,69 +219,14 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
           )}
 
           {canDecide && (
-            <Card title="Decisão da CAEX" testID="review-event-decision">
-              {ended && (
-                <View className="flex-row items-center gap-2 rounded-xl bg-red-50 p-3">
-                  <CircleAlert size={16} color="#b91c1c" />
-                  <Text className="flex-1 text-xs text-red-700">Este evento já terminou e não pode mais ser aprovado.</Text>
-                </View>
-              )}
-              <View className="gap-1.5">
-                <Text className="text-xs font-semibold text-slate-400">
-                  Justificativa<Text className="text-red-500"> *</Text>
-                </Text>
-                <TextInput
-                  testID="review-event-note"
-                  value={note}
-                  onChangeText={(v) => {
-                    setNote(v);
-                    if (noteError && v.trim()) setNoteError(null);
-                  }}
-                  maxLength={NOTE_MAX}
-                  multiline
-                  textAlignVertical="top"
-                  placeholder="Explique a decisão ou descreva os ajustes necessários"
-                  placeholderTextColor={colors.slate300}
-                  className={`min-h-28 rounded-xl border bg-slate-50 px-3.5 py-3 text-sm text-slate-600 focus:border-brand ${
-                    noteError ? "border-red-400" : "border-slate-200"
-                  }`}
-                />
-                {noteError ? (
-                  <Text className="text-[11px] font-medium text-red-500">{noteError}</Text>
-                ) : (
-                  <Text className="text-[11px] text-slate-400">{note.length}/{NOTE_MAX} caracteres · enviada ao responsável</Text>
-                )}
-              </View>
-
-              <View className="gap-2">
-                <Button
-                  testID="review-event-approve"
-                  title={pending === "APROVADO" ? "Aprovando..." : "Aprovar"}
-                  disabled={decision.isPending || ended}
-                  className={ended ? "opacity-50" : ""}
-                  icon={pending === "APROVADO" ? <ActivityIndicator size="small" color={colors.white} /> : undefined}
-                  onPress={() => decide("APROVADO")}
-                />
-                <Button
-                  testID="review-event-request-changes"
-                  variant="outline"
-                  title={pending === "AJUSTES_SOLICITADOS" ? "Enviando..." : "Solicitar ajustes"}
-                  disabled={decision.isPending}
-                  onPress={() => decide("AJUSTES_SOLICITADOS")}
-                />
-                <Pressable
-                  testID="review-event-reject"
-                  accessibilityRole="button"
-                  disabled={decision.isPending}
-                  onPress={() => decide("REJEITADO")}
-                  className="h-12 items-center justify-center rounded-xl active:bg-red-50"
-                >
-                  <Text className="text-sm font-semibold text-red-600">
-                    {pending === "REJEITADO" ? "Rejeitando..." : "Rejeitar"}
-                  </Text>
-                </Pressable>
-              </View>
-            </Card>
+            <DecisionPanel
+              testID="review-event-decision"
+              copy={DECISION_COPY}
+              approveBlockedReason={ended ? "Este evento já terminou e não pode mais ser aprovado." : null}
+              pending={pending}
+              isPending={decision.isPending}
+              onDecide={decide}
+            />
           )}
 
           {!canReview && s.status === "AJUSTES_SOLICITADOS" && (

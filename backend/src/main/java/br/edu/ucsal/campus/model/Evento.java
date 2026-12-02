@@ -315,6 +315,12 @@ public class Evento {
     public void setEventoEntidadeEstudantil(boolean value) { this.eventoEntidadeEstudantil = value; }
     public Liga getLiga() { return liga; }
     public void setLiga(Liga value) { this.liga = value; }
+    public boolean isAprovado() { return status == StatusEvento.APROVADO; }
+
+    public boolean isCriadoPor(Long usuarioId) {
+        return criadoPor != null && criadoPor.getId() != null && criadoPor.getId().equals(usuarioId);
+    }
+
     public Usuario getCriadoPor() { return criadoPor; }
     public void setCriadoPor(Usuario value) { this.criadoPor = value; }
     public String getProposta() { return proposta; }

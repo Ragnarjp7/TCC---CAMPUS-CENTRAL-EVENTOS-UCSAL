@@ -8,10 +8,11 @@ import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.Evento;
 import br.edu.ucsal.campus.model.Inscricao;
 import br.edu.ucsal.campus.model.Inscricao.StatusInscricao;
-import br.edu.ucsal.campus.model.enums.Papel;
+import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.repository.AlunoRepository;
 import br.edu.ucsal.campus.repository.EventoRepository;
 import br.edu.ucsal.campus.repository.InscricaoRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEvento;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -28,16 +29,19 @@ public class InscricaoService {
     private final EventoRepository eventoRepository;
     private final AlunoRepository alunoRepository;
     private final AuditoriaService auditoriaService;
+    private final AutorizacaoEvento autorizacaoEvento;
 
     public InscricaoService(
             InscricaoRepository inscricaoRepository,
             EventoRepository eventoRepository,
             AlunoRepository alunoRepository,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            AutorizacaoEvento autorizacaoEvento) {
 
         this.inscricaoRepository = inscricaoRepository;
         this.eventoRepository = eventoRepository;
         this.alunoRepository = alunoRepository;
+        this.autorizacaoEvento = autorizacaoEvento;
         this.auditoriaService = auditoriaService;
     }
 
@@ -160,18 +164,21 @@ public class InscricaoService {
     }
 
     // Lista todas as inscrições do evento, incluindo canceladas.
-    // A consulta é restrita aos perfis CAEX e ADMIN.
+    // Consulta: CAEX/ADMIN, quem cadastrou o evento, o orientador da liga
+    // ou membro da liga com VER_INSCRITOS.
     @Transactional(readOnly = true)
     public List<DTOInscricaoResponse> listarPorEvento(
             Long eventoId,
             UsuarioAutenticado usuario) {
 
-        validarPermissaoConsulta(usuario);
+        Evento evento = eventoRepository.findById(eventoId)
+                .orElseThrow(() -> new EventoNaoEncontradoException("Evento não encontrado"));
 
-        if (!eventoRepository.existsById(eventoId)) {
-            throw new EventoNaoEncontradoException(
-                    "Evento não encontrado");
-        }
+        autorizacaoEvento.exigirOperacao(
+                evento,
+                usuario,
+                Permissao.VER_INSCRITOS,
+                "Você não tem permissão para visualizar as inscrições deste evento");
 
         return inscricaoRepository.findByEventoIdCompleto(eventoId)
                 .stream()
@@ -194,19 +201,5 @@ public class InscricaoService {
                 .stream()
                 .map(DTOInscricaoResponse::de)
                 .toList();
-    }
-
-    private void validarPermissaoConsulta(
-            UsuarioAutenticado usuario) {
-
-        if (usuario == null
-                || usuario.papeis() == null
-                || (!usuario.papeis().contains(Papel.CAEX)
-                && !usuario.papeis().contains(Papel.ADMIN))) {
-
-            throw new AccessDeniedException(
-                    "Somente CAEX ou ADMIN podem visualizar "
-                            + "as inscrições do evento");
-        }
     }
 }

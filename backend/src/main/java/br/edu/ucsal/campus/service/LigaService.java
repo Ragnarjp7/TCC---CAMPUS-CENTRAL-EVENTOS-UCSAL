@@ -3,13 +3,13 @@ package br.edu.ucsal.campus.service;
 import br.edu.ucsal.campus.dto.DTOLigaRequest;
 import br.edu.ucsal.campus.dto.DTOLigaResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.Cargo;
 import br.edu.ucsal.campus.model.Curso;
 import br.edu.ucsal.campus.model.Liga;
 import br.edu.ucsal.campus.model.MembroLiga;
 import br.edu.ucsal.campus.model.Professor;
-import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.model.enums.SituacaoAcademica;
 import br.edu.ucsal.campus.model.enums.StatusAjusteLiga;
 import br.edu.ucsal.campus.model.enums.StatusLiga;
@@ -23,12 +23,11 @@ import br.edu.ucsal.campus.repository.ProfessorRepository;
 import br.edu.ucsal.campus.repository.SolicitacaoAjusteLigaRepository;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.HashSet;
-import java.util.Set;
 
 @Service
 public class LigaService {
@@ -65,33 +64,28 @@ public class LigaService {
     // Identifica o curso coordenado pelo usuário autenticado
     private Curso buscarCursoDoCoordenador(UsuarioAutenticado usuario) {
 
-        if (usuario == null) {
-            throw new IllegalArgumentException(
-                    "Usuário não autenticado");
+        UsuarioAutenticado.exigir(usuario);
+
+        if (!usuario.isCoordenador()) {
+            throw new AccessDeniedException("Somente coordenadores de curso podem gerenciar ligas");
         }
 
         Professor coordenador = professorRepository
                 .findByUsuarioId(usuario.id())
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Professor coordenador não encontrado"));
+                .orElseThrow(() -> new AccessDeniedException(
+                        "Não existe cadastro de professor para este coordenador"));
 
         if (coordenador.getCurso() == null) {
             throw new ConflitoException(
                     "O professor não está vinculado a um curso");
         }
 
-        Curso curso = cursoRepository.findById(
-                coordenador.getCurso().getId()
-        ).orElseThrow(() ->
-                new IllegalArgumentException(
+        Curso curso = cursoRepository.findById(coordenador.getCurso().getId())
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Curso do coordenador não encontrado"));
 
-        if (curso.getCoordenador() == null ||
-                !curso.getCoordenador().getId().equals(coordenador.getId())) {
-
-            throw new IllegalArgumentException(
-                    "O usuário não é coordenador deste curso");
+        if (!curso.isCoordenadoPor(usuario.id())) {
+            throw new AccessDeniedException("Você não é o coordenador deste curso");
         }
 
         return curso;
@@ -334,19 +328,8 @@ public class LigaService {
                     "O aluno responsável não pertence ao curso desta liga");
         }
 
-        // Cria o cargo inicial da liga com permissão para criar eventos
-        Cargo cargo = new Cargo();
-        cargo.setNome("Presidente");
-        cargo.setLiga(liga);
-        cargo.setPermissoes(new HashSet<>(
-                Set.of(
-                        Permissao.GERENCIAR_MEMBROS,
-                        Permissao.GERENCIAR_CARGOS,
-                        Permissao.CRIAR_EVENTO
-                )
-        ));
-
-        cargo = cargoRepository.save(cargo);
+        // Cria a presidência da liga (todas as permissões), ocupada pelo aluno responsável
+        Cargo cargo = cargoRepository.save(Cargo.presidenciaDe(liga));
 
         // Cria ou atualiza o vínculo do aluno responsável
         MembroLiga membroResponsavel = membroLigaRepository
@@ -416,13 +399,10 @@ public class LigaService {
     private Liga buscarLigaDoCurso(Long id, Long cursoId) {
 
         Liga liga = ligaRepository.findById(id)
-                .orElseThrow(() ->
-                        new IllegalArgumentException(
-                                "Liga não encontrada"));
+                .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
 
-        if (!liga.getCurso().getId().equals(cursoId)) {
-            throw new IllegalArgumentException(
-                    "Esta liga não pertence ao seu curso");
+        if (!liga.pertenceAoCurso(cursoId)) {
+            throw new AccessDeniedException("Esta liga não pertence ao seu curso");
         }
 
         return liga;

@@ -1,6 +1,5 @@
 package br.edu.ucsal.campus;
 
-import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -12,7 +11,6 @@ import org.springframework.stereotype.Component;
 
 import br.edu.ucsal.campus.model.*;
 import br.edu.ucsal.campus.model.enums.Papel;
-import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.model.enums.StatusLiga;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.repository.*;
@@ -166,13 +164,7 @@ public class CargaInicial implements CommandLineRunner {
         liga = ligaRepository.save(liga);
 
         // Criação do cargo de presidente
-        Cargo presidente = new Cargo();
-
-        presidente.setNome("Presidente");
-        presidente.setLiga(liga);
-        presidente.setPermissoes(EnumSet.allOf(Permissao.class));
-
-        presidente = cargoRepository.save(presidente);
+        Cargo presidente = cargoRepository.save(Cargo.presidenciaDe(liga));
 
         // Categorias de evento (obrigatórias no cadastro de eventos)
         if (categoriaRepository.count() == 0) {

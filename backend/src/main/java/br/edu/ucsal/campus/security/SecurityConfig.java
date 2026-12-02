@@ -48,64 +48,75 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) ->
                         escrever(res, 403,
                                 "Você não tem permissão para esta ação")))
+            // O filtro barra o grosso por papel global. Regras que dependem do recurso
+            // (liga, evento, curso) ficam nos serviços, via AutorizacaoLiga/AutorizacaoEvento.
             .authorizeHttpRequests(auth -> auth
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/error").permitAll()
 
-                // Solicitação de participação em liga
-                .requestMatchers(HttpMethod.POST, "/ligas/*/solicitar-participacao")
-                    .hasRole("ALUNO")
-
-                // Rotas públicas
+                // ---------- Rotas públicas ----------
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/cursos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categorias", "/categorias/*").permitAll()
-                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/ligas/publicas").permitAll()
+                .requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar/externo").permitAll()
 
-                // RF27/RF29 - Acompanhamento e análise de eventos
-                // (antes de "/eventos/*", que é público)
+                // ---------- Alunos ----------
+                // Cadastro: CAEX/ADMIN em qualquer curso; coordenador só no próprio (validado no serviço)
+                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole("CAEX", "ADMIN", "COORDENADOR")
+                .requestMatchers("/alunos/me", "/alunos/me/**").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.GET, "/alunos", "/alunos/*", "/alunos/*/inscricoes")
+                    .hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").hasAnyRole("CAEX", "ADMIN")
+
+                // ---------- Eventos ----------
+                // RF27/RF29 - acompanhamento e análise (antes de "/eventos/*", que é público)
                 .requestMatchers(HttpMethod.GET, "/eventos/meus").authenticated()
                 .requestMatchers(HttpMethod.GET, "/eventos/analise").hasAnyRole("CAEX", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/eventos/*/analise").authenticated()
 
                 // Consulta pública de eventos aprovados
-                .requestMatchers(HttpMethod.GET, "/eventos/publicos").permitAll()
-                .requestMatchers(HttpMethod.GET, "/eventos/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/eventos/categoria/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/eventos/data").permitAll()
-                .requestMatchers(HttpMethod.GET, "/eventos/periodo").permitAll()
+                .requestMatchers(HttpMethod.GET,
+                        "/eventos/publicos", "/eventos/*", "/eventos/categoria/*",
+                        "/eventos/data", "/eventos/periodo").permitAll()
 
-        // Consultas administrativas de eventos
-                .requestMatchers(HttpMethod.GET, "/eventos").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.GET, "/eventos/status/**").hasAnyRole("CAEX", "ADMIN")
+                // Consultas administrativas
+                .requestMatchers(HttpMethod.GET, "/eventos", "/eventos/status/**").hasAnyRole("CAEX", "ADMIN")
 
-        // Aluno logado
-                .requestMatchers(HttpMethod.POST, "/eventos/*/inscricoes").hasRole("ALUNO").requestMatchers(HttpMethod.DELETE, "/eventos/*/inscricoes").hasRole("ALUNO").requestMatchers("/alunos/me", "/alunos/me/**").hasRole("ALUNO")
+                // Decisão do CAEX
+                .requestMatchers(HttpMethod.PUT, "/eventos/*/status").hasAnyRole("CAEX", "ADMIN")
 
-        // Somente CAEX e Admin
-                .requestMatchers(HttpMethod.PUT, "/eventos/*/status").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.POST, "/categorias").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.GET, "/eventos/*/inscricoes").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/alunos", "/alunos/*").hasAnyRole("CAEX", "ADMIN")
+                // Inscrição do aluno; a lista de inscritos é validada no serviço (VER_INSCRITOS)
+                .requestMatchers(HttpMethod.POST, "/eventos/*/inscricoes").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.DELETE, "/eventos/*/inscricoes").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar").hasRole("ALUNO")
 
-        // Cadastro e edição de eventos
-                .requestMatchers(HttpMethod.POST, "/eventos").authenticated().requestMatchers(HttpMethod.PUT, "/eventos/*").authenticated()
+                // ---------- Categorias ----------
+                .requestMatchers(HttpMethod.POST, "/categorias").hasAnyRole("CAEX", "ADMIN")
 
-        // Ligas acadêmicas
-                .requestMatchers(HttpMethod.GET, "/ligas/publicas").permitAll().requestMatchers(HttpMethod.POST, "/ligas").hasRole("COORDENADOR").requestMatchers(HttpMethod.GET, "/ligas/pendentes").hasRole("COORDENADOR").requestMatchers(HttpMethod.PUT, "/ligas/*/aprovar","/ligas/*/rejeitar").hasRole("COORDENADOR")
+                // ---------- Ligas ----------
+                .requestMatchers(HttpMethod.POST, "/ligas").hasRole("COORDENADOR")
+                .requestMatchers(HttpMethod.GET, "/ligas/pendentes").hasRole("COORDENADOR")
+                .requestMatchers(HttpMethod.PUT, "/ligas/*/aprovar", "/ligas/*/rejeitar").hasRole("COORDENADOR")
+                .requestMatchers(HttpMethod.POST, "/ligas/*/solicitar-participacao").hasRole("ALUNO")
 
-        // RF46 - Solicitações de ajustes das ligas
-                .requestMatchers(HttpMethod.POST,"/solicitacoes-ajustes-liga/liga/*").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.PUT,"/solicitacoes-ajustes-liga/*/concluir").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.GET,"/solicitacoes-ajustes-liga/aguardando-analise").hasAnyRole("CAEX", "ADMIN").requestMatchers(HttpMethod.PUT,"/solicitacoes-ajustes-liga/*/responder").authenticated().requestMatchers(HttpMethod.GET,"/solicitacoes-ajustes-liga/liga/*").authenticated()
+                // RF46 - Solicitações de ajustes das ligas
+                .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-liga/liga/*").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/solicitacoes-ajustes-liga/*/concluir").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/solicitacoes-ajustes-liga/aguardando-analise").hasAnyRole("CAEX", "ADMIN")
 
-        // Gerenciamento de membros das ligas
-                .requestMatchers(HttpMethod.GET, "/ligas/*/solicitacoes").authenticated().requestMatchers(HttpMethod.GET, "/ligas/*/membros").authenticated().requestMatchers(HttpMethod.PUT, "/ligas/*/membros/*/aprovar","/ligas/*/membros/*/recusar").authenticated().requestMatchers(HttpMethod.PUT, "/ligas/*/membros/*/desativar").authenticated()
+                // Membros e cargos das ligas: exigem login; o cargo é validado no serviço
+                // (GERENCIAR_MEMBROS / GERENCIAR_CARGOS, sem escalada de privilégio)
 
-        // Gerenciamento de cargos das ligas
-                .requestMatchers(HttpMethod.GET, "/ligas/*/cargos").authenticated().requestMatchers(HttpMethod.POST, "/ligas/*/cargos").authenticated().requestMatchers(HttpMethod.PUT, "/ligas/*/cargos/*").authenticated().requestMatchers(HttpMethod.PUT, "/ligas/*/cargos/*/membros/cargo/*").authenticated().requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar/externo").permitAll().requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar").hasRole("ALUNO")
+                // ---------- Todo o restante exige login ----------
+                .anyRequest().authenticated())
+            .addFilterBefore(
+                    new JwtAuthFilter(jwtService, usuarioRepository),
+                    UsernamePasswordAuthenticationFilter.class);
 
-        // Todo o restante exige login
-                .anyRequest().authenticated()).addFilterBefore(new JwtAuthFilter(jwtService, usuarioRepository),UsernamePasswordAuthenticationFilter.class);
-
-                return http.build();
-        }
+        return http.build();
+    }
 
         @Bean
         public CorsConfigurationSource corsConfigurationSource(

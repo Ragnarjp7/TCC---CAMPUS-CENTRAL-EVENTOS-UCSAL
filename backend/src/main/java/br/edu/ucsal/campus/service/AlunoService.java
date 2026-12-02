@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.web.multipart.MultipartFile;
@@ -71,7 +72,8 @@ public class AlunoService {
                         DTOAlunoRequest aluno,
                         UsuarioAutenticado usuario) {
 
-                if (vazio(aluno.nome())
+                if (aluno == null
+                                || vazio(aluno.nome())
                                 || vazio(aluno.email())
                                 || vazio(aluno.matricula())
                                 || aluno.cursoId() == null
@@ -117,7 +119,8 @@ public class AlunoService {
                 novoUsuario.setSenhaHash(
                                 passwordEncoder.encode(aluno.senha()));
 
-                novoUsuario.setPapeis(Set.of(Papel.ALUNO));
+                // O papel é fixo: a API nunca aceita papéis vindos do cliente
+                novoUsuario.setPapeis(new HashSet<>(Set.of(Papel.ALUNO)));
 
                 novoUsuario = usuarioRepository.save(novoUsuario);
 
@@ -178,40 +181,30 @@ public class AlunoService {
                 return DTOAlunoResponse.de(alunoAtualizado);
         }
 
-        // ADMIN cadastra em qualquer curso; o COORDENADOR só no curso que coordena.
+        // CAEX e ADMIN cadastram em qualquer curso; o COORDENADOR só no curso que coordena.
+        // Alunos nunca cadastram outras contas.
         private void validarPermissaoCadastro(
                         UsuarioAutenticado usuario,
                         Curso curso) {
 
-                if (usuario == null || usuario.papeis() == null) {
-                        throw new AccessDeniedException(
-                                        "Você não tem permissão para cadastrar alunos");
-                }
+                UsuarioAutenticado.exigir(usuario);
 
-                if (usuario.papeis().contains(Papel.ADMIN)) {
+                if (usuario.isGestaoInstitucional()) {
                         return;
                 }
 
-                boolean coordenaOCurso = usuario.papeis().contains(Papel.COORDENADOR)
-                                && curso.getCoordenador() != null
-                                && curso.getCoordenador().getUsuario() != null
-                                && curso.getCoordenador().getUsuario().getId()
-                                                .equals(usuario.id());
-
-                if (!coordenaOCurso) {
+                if (!usuario.isCoordenador() || !curso.isCoordenadoPor(usuario.id())) {
                         throw new AccessDeniedException(
-                                        "Você só pode cadastrar alunos do curso que coordena");
+                                        "Somente CAEX, ADMIN ou o coordenador do curso podem cadastrar alunos");
                 }
         }
 
         private void validarPermissaoAtualizarSituacao(
                         UsuarioAutenticado usuario) {
 
-                if (usuario == null
-                                || usuario.papeis() == null
-                                || (!usuario.papeis().contains(Papel.ADMIN)
-                                                && !usuario.papeis().contains(Papel.CAEX))) {
+                UsuarioAutenticado.exigir(usuario);
 
+                if (!usuario.isGestaoInstitucional()) {
                         throw new AccessDeniedException(
                                         "Você não tem permissão para atualizar a situação acadêmica");
                 }

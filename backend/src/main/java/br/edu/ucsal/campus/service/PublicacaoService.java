@@ -4,10 +4,24 @@ import br.edu.ucsal.campus.dto.DTOPublicacaoFiltro;
 import br.edu.ucsal.campus.dto.DTOPublicacaoRequest;
 import br.edu.ucsal.campus.dto.DTOPublicacaoResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
-import br.edu.ucsal.campus.model.*;
-import br.edu.ucsal.campus.model.enums.*;
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
+import br.edu.ucsal.campus.model.Aluno;
+import br.edu.ucsal.campus.model.Curso;
+import br.edu.ucsal.campus.model.Liga;
+import br.edu.ucsal.campus.model.Publicacao;
+import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Papel;
-import br.edu.ucsal.campus.repository.*;
+import br.edu.ucsal.campus.model.enums.Permissao;
+import br.edu.ucsal.campus.model.enums.PublicoPublicacao;
+import br.edu.ucsal.campus.model.enums.StatusMembro;
+import br.edu.ucsal.campus.model.enums.TipoAutorPublicacao;
+import br.edu.ucsal.campus.repository.AlunoRepository;
+import br.edu.ucsal.campus.repository.CursoRepository;
+import br.edu.ucsal.campus.repository.LigaRepository;
+import br.edu.ucsal.campus.repository.ProfessorRepository;
+import br.edu.ucsal.campus.repository.PublicacaoRepository;
+import br.edu.ucsal.campus.repository.UsuarioRepository;
+import br.edu.ucsal.campus.security.AutorizacaoLiga;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import org.springframework.data.domain.Page;
@@ -27,7 +41,7 @@ public class PublicacaoService {
     private final AlunoRepository alunoRepository;
     private final CursoRepository cursoRepository;
     private final LigaRepository ligaRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final AutorizacaoLiga autorizacaoLiga;
     private final AuditoriaService auditoriaService;
 
     public PublicacaoService(
@@ -37,7 +51,7 @@ public class PublicacaoService {
             AlunoRepository alunoRepository,
             CursoRepository cursoRepository,
             LigaRepository ligaRepository,
-            MembroLigaRepository membroLigaRepository,
+            AutorizacaoLiga autorizacaoLiga,
             AuditoriaService auditoriaService) {
 
         this.publicacaoRepository = publicacaoRepository;
@@ -46,7 +60,7 @@ public class PublicacaoService {
         this.alunoRepository = alunoRepository;
         this.cursoRepository = cursoRepository;
         this.ligaRepository = ligaRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.autorizacaoLiga = autorizacaoLiga;
         this.auditoriaService = auditoriaService;
     }
 
@@ -180,7 +194,7 @@ public class PublicacaoService {
 
         validarUsuario(usuario);
 
-        if (!usuario.papeis().contains(Papel.ALUNO)) {
+        if (!usuario.isAluno()) {
             throw new AccessDeniedException(
                     "O feed institucional é destinado aos alunos");
         }
@@ -247,7 +261,7 @@ public class PublicacaoService {
 
         String texto = normalizarTexto(filtro.texto());
 
-        if (usuario.papeis().contains(Papel.CAEX)) {
+        if (usuario.isGestaoInstitucional()) {
             return publicacaoRepository.pesquisarAdministrativamente(
                     texto,
                     filtro.tipoAutor(),
@@ -258,7 +272,7 @@ public class PublicacaoService {
                     .map(DTOPublicacaoResponse::de);
         }
 
-        if (usuario.papeis().contains(Papel.COORDENADOR)) {
+        if (usuario.isCoordenador()) {
             Long cursoId = buscarCursoDoCoordenador(usuario.id());
 
             if (filtro.cursoId() != null
@@ -280,17 +294,17 @@ public class PublicacaoService {
         }
 
         throw new AccessDeniedException(
-                "Somente CAEX ou coordenadores podem consultar publicações administrativamente");
+                "Somente CAEX, ADMIN ou coordenadores podem consultar publicações administrativamente");
     }
 
     private TipoAutorPublicacao identificarTipoAutor(
             UsuarioAutenticado usuario) {
 
-        if (usuario.papeis().contains(Papel.CAEX)) {
+        if (usuario.isGestaoInstitucional()) {
             return TipoAutorPublicacao.CAEX;
         }
 
-        if (usuario.papeis().contains(Papel.COORDENADOR)) {
+        if (usuario.isCoordenador()) {
             professorRepository.findByUsuarioId(usuario.id())
                     .orElseThrow(() -> new AccessDeniedException(
                             "Coordenador sem cadastro de professor vinculado"));
@@ -298,7 +312,7 @@ public class PublicacaoService {
             return TipoAutorPublicacao.COORDENADOR;
         }
 
-        if (usuario.papeis().contains(Papel.PROFESSOR)) {
+        if (usuario.temPapel(Papel.PROFESSOR)) {
             professorRepository.findByUsuarioId(usuario.id())
                     .orElseThrow(() -> new AccessDeniedException(
                             "Professor não cadastrado"));
@@ -306,7 +320,7 @@ public class PublicacaoService {
             return TipoAutorPublicacao.PROFESSOR;
         }
 
-        if (usuario.papeis().contains(Papel.ALUNO)) {
+        if (usuario.isAluno()) {
             return TipoAutorPublicacao.LIGA;
         }
 
@@ -324,27 +338,16 @@ public class PublicacaoService {
         }
 
         Liga liga = ligaRepository.findById(ligaId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 
-        if (liga.getStatus() != StatusLiga.APROVADA) {
+        if (!liga.isAprovada()) {
             throw new ConflitoException(
                     "Somente ligas aprovadas podem publicar conteúdo");
         }
 
-        MembroLiga membro = membroLigaRepository.buscarMembroAtivo(
-                usuario.id(),
-                ligaId,
-                StatusMembro.ATIVO).orElseThrow(
-                        () -> new AccessDeniedException(
-                                "Você não é membro ativo desta liga"));
-
-        if (membro.getCargo() == null
-                || !membro.getCargo().getPermissoes()
-                        .contains(Permissao.PUBLICAR)) {
-            throw new AccessDeniedException(
-                    "Seu cargo não possui permissão para publicar pela liga");
-        }
+        autorizacaoLiga.exigirPermissao(
+                usuario, ligaId, Permissao.PUBLICAR, "publicar pela liga");
 
         return liga;
     }
@@ -364,8 +367,8 @@ public class PublicacaoService {
                         "A liga autora da publicação não pode ser alterada");
             }
 
-            boolean caex = usuario.papeis().contains(Papel.CAEX);
-            boolean coordenador = usuario.papeis().contains(Papel.COORDENADOR);
+            boolean caex = usuario.isGestaoInstitucional();
+            boolean coordenador = usuario.isCoordenador();
             boolean autorOriginal = publicacao.getAutor() != null
                     && publicacao.getAutor().getId().equals(usuario.id());
 
@@ -425,7 +428,7 @@ public class PublicacaoService {
             Publicacao publicacao,
             UsuarioAutenticado usuario) {
 
-        if (usuario.papeis().contains(Papel.CAEX)) {
+        if (usuario.isGestaoInstitucional()) {
             return true;
         }
 
@@ -433,7 +436,7 @@ public class PublicacaoService {
             return true;
         }
 
-        if (usuario.papeis().contains(Papel.COORDENADOR)) {
+        if (usuario.isCoordenador()) {
             Long cursoId = buscarCursoDoCoordenador(usuario.id());
 
             return publicacao.getPublico() == PublicoPublicacao.CURSO_ESPECIFICO
@@ -449,7 +452,7 @@ public class PublicacaoService {
             UsuarioAutenticado usuario) {
 
         // CAEX pode excluir qualquer publicação.
-        if (usuario.papeis().contains(Papel.CAEX)) {
+        if (usuario.isGestaoInstitucional()) {
             return true;
         }
 
@@ -473,7 +476,7 @@ public class PublicacaoService {
 
         // Coordenador pode excluir publicações específicas
         // destinadas ao seu próprio curso.
-        if (usuario.papeis().contains(Papel.COORDENADOR)) {
+        if (usuario.isCoordenador()) {
             Long cursoId = buscarCursoDoCoordenador(usuario.id());
 
             return publicacao.getPublico() == PublicoPublicacao.CURSO_ESPECIFICO
@@ -492,7 +495,7 @@ public class PublicacaoService {
             return true;
         }
 
-        if (usuario.papeis().contains(Papel.CAEX)) {
+        if (usuario.isGestaoInstitucional()) {
             return true;
         }
 
@@ -500,7 +503,7 @@ public class PublicacaoService {
             return false;
         }
 
-        if (usuario.papeis().contains(Papel.ALUNO)) {
+        if (usuario.isAluno()) {
             return alunoRepository.findByUsuarioId(usuario.id())
                     .map(aluno -> aluno.getCurso() != null
                             && aluno.getCurso().getId()
@@ -508,7 +511,7 @@ public class PublicacaoService {
                     .orElse(false);
         }
 
-        if (usuario.papeis().contains(Papel.COORDENADOR)) {
+        if (usuario.isCoordenador()) {
             return publicacao.getCursoDestino().getId()
                     .equals(buscarCursoDoCoordenador(usuario.id()));
         }
@@ -521,7 +524,7 @@ public class PublicacaoService {
             Publicacao publicacao,
             UsuarioAutenticado usuario) {
 
-        if (!usuario.papeis().contains(Papel.COORDENADOR)
+        if (!usuario.isCoordenador()
                 || publicacao.getPublico() == PublicoPublicacao.GERAL) {
             return;
         }
@@ -547,10 +550,7 @@ public class PublicacaoService {
     }
 
     private void validarUsuario(UsuarioAutenticado usuario) {
-        if (usuario == null || usuario.id() == null
-                || usuario.papeis() == null) {
-            throw new AccessDeniedException("Usuário não autenticado");
-        }
+        UsuarioAutenticado.exigir(usuario);
     }
 
     private void validarConteudo(DTOPublicacaoRequest request) {
@@ -577,7 +577,7 @@ public class PublicacaoService {
 
     private Publicacao buscarPublicacao(Long id) {
         return publicacaoRepository.findByIdAndAtivaTrue(id)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Publicação não encontrada"));
     }
 }
