@@ -45,6 +45,26 @@ public class Liga {
 
     public Liga() {}
 
+    public boolean isAprovada() {
+        return status == StatusLiga.APROVADA;
+    }
+
+    public boolean pertenceAoCurso(Long cursoId) {
+        return curso != null && curso.getId() != null && curso.getId().equals(cursoId);
+    }
+
+    public boolean isOrientadaPor(Long usuarioId) {
+        return orientador != null
+                && orientador.getUsuario() != null
+                && orientador.getUsuario().getId().equals(usuarioId);
+    }
+
+    public boolean isAlunoResponsavel(Long usuarioId) {
+        return alunoResponsavel != null
+                && alunoResponsavel.getUsuario() != null
+                && alunoResponsavel.getUsuario().getId().equals(usuarioId);
+    }
+
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }

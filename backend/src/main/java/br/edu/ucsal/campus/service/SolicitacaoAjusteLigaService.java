@@ -6,7 +6,7 @@ import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.model.Liga;
 import br.edu.ucsal.campus.model.SolicitacaoAjusteLiga;
 import br.edu.ucsal.campus.model.Usuario;
-import br.edu.ucsal.campus.model.enums.Papel;
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.enums.StatusAjusteLiga;
 import br.edu.ucsal.campus.repository.LigaRepository;
 import br.edu.ucsal.campus.repository.SolicitacaoAjusteLigaRepository;
@@ -65,7 +65,7 @@ public class SolicitacaoAjusteLigaService {
         }
 
         Liga liga = ligaRepository.findById(ligaId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 
         // Impede mais de uma solicitação não concluída
@@ -136,11 +136,7 @@ public class SolicitacaoAjusteLigaService {
 
         Liga liga = solicitacao.getLiga();
 
-        if (liga.getAlunoResponsavel() == null
-                || liga.getAlunoResponsavel().getUsuario() == null
-                || !liga.getAlunoResponsavel().getUsuario()
-                        .getId().equals(usuario.id())) {
-
+        if (!liga.isAlunoResponsavel(usuario.id())) {
             throw new AccessDeniedException(
                     "Somente o aluno responsável pela liga pode responder aos ajustes");
         }
@@ -220,24 +216,13 @@ public class SolicitacaoAjusteLigaService {
             Long ligaId,
             UsuarioAutenticado usuario) {
 
-        if (usuario == null) {
-            throw new AccessDeniedException(
-                    "Usuário não autenticado");
-        }
+        UsuarioAutenticado.exigir(usuario);
 
         Liga liga = ligaRepository.findById(ligaId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 
-        boolean administrador =
-                possuiPermissaoAdministrativa(usuario);
-
-        boolean responsavel = liga.getAlunoResponsavel() != null
-                && liga.getAlunoResponsavel().getUsuario() != null
-                && liga.getAlunoResponsavel().getUsuario()
-                        .getId().equals(usuario.id());
-
-        if (!administrador && !responsavel) {
+        if (!usuario.isGestaoInstitucional() && !liga.isAlunoResponsavel(usuario.id())) {
             throw new AccessDeniedException(
                     "Você não tem permissão para consultar os ajustes desta liga");
         }
@@ -273,7 +258,7 @@ public class SolicitacaoAjusteLigaService {
         }
 
         return solicitacaoRepository.findById(solicitacaoId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new NaoEncontradoException(
                         "Solicitação de ajuste não encontrada"));
     }
 
@@ -284,19 +269,12 @@ public class SolicitacaoAjusteLigaService {
                         "Usuário não encontrado"));
     }
 
-    private boolean possuiPermissaoAdministrativa(
-            UsuarioAutenticado usuario) {
-
-        return usuario != null
-                && usuario.papeis() != null
-                && (usuario.papeis().contains(Papel.CAEX)
-                || usuario.papeis().contains(Papel.ADMIN));
-    }
-
     private void validarPermissaoAdministrativa(
             UsuarioAutenticado usuario) {
 
-        if (!possuiPermissaoAdministrativa(usuario)) {
+        UsuarioAutenticado.exigir(usuario);
+
+        if (!usuario.isGestaoInstitucional()) {
             throw new AccessDeniedException(
                     "Apenas usuários do CAEX ou administradores podem executar esta operação");
         }

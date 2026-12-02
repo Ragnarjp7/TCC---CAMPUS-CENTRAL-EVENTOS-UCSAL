@@ -2,24 +2,23 @@ package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOPresencaResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
+import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
 import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.CodigoPresenca;
 import br.edu.ucsal.campus.model.Evento;
 import br.edu.ucsal.campus.model.Inscricao;
-import br.edu.ucsal.campus.model.MembroLiga;
 import br.edu.ucsal.campus.model.Presenca;
-import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.Permissao;
-import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.repository.AlunoRepository;
 import br.edu.ucsal.campus.repository.CodigoPresencaRepository;
 import br.edu.ucsal.campus.repository.EventoRepository;
 import br.edu.ucsal.campus.repository.InscricaoRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
 import br.edu.ucsal.campus.repository.PresencaRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEvento;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +34,7 @@ public class PresencaService {
     private final InscricaoRepository inscricaoRepository;
     private final AlunoRepository alunoRepository;
     private final EventoRepository eventoRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final AutorizacaoEvento autorizacaoEvento;
 
     public PresencaService(
             EventoRepository eventoRepository,
@@ -43,14 +42,14 @@ public class PresencaService {
             PresencaRepository presencaRepository,
             InscricaoRepository inscricaoRepository,
             AlunoRepository alunoRepository,
-            MembroLigaRepository membroLigaRepository) {
+            AutorizacaoEvento autorizacaoEvento) {
 
         this.eventoRepository = eventoRepository;
         this.codigoPresencaRepository = codigoPresencaRepository;
         this.presencaRepository = presencaRepository;
         this.inscricaoRepository = inscricaoRepository;
         this.alunoRepository = alunoRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.autorizacaoEvento = autorizacaoEvento;
     }
 
     @Transactional
@@ -58,14 +57,10 @@ public class PresencaService {
             String token,
             UsuarioAutenticado usuario) {
 
-        if (usuario == null) {
-            throw new ConflitoException(
-                    "É necessário estar autenticado para confirmar presença");
-        }
+        UsuarioAutenticado.exigir(usuario);
 
-        if (usuario.papeis() == null
-                || !usuario.papeis().contains(Papel.ALUNO)) {
-            throw new ConflitoException(
+        if (!usuario.isAluno()) {
+            throw new AccessDeniedException(
                     "Somente alunos podem confirmar presença por esta modalidade");
         }
 
@@ -210,48 +205,15 @@ public class PresencaService {
             Long eventoId,
             UsuarioAutenticado usuario) {
 
-        if (usuario == null) {
-            throw new ConflitoException(
-                    "É necessário estar autenticado para consultar as presenças");
-        }
-
         Evento evento = eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new ConflitoException(
+                .orElseThrow(() -> new EventoNaoEncontradoException(
                         "Evento não encontrado"));
 
-        boolean administrativo = usuario.papeis() != null
-                && (usuario.papeis().contains(Papel.CAEX)
-                || usuario.papeis().contains(Papel.ADMIN));
-
-        boolean criador = evento.getCriadoPor() != null
-                && evento.getCriadoPor().getId().equals(usuario.id());
-
-        boolean responsavelLiga = false;
-
-        if (evento.getLiga() != null) {
-            Aluno aluno = alunoRepository.findByUsuarioId(usuario.id())
-                    .orElse(null);
-
-            if (aluno != null) {
-                MembroLiga membro = membroLigaRepository
-                        .buscarMembroAtivo(
-                                usuario.id(),
-                                evento.getLiga().getId(),
-                                StatusMembro.ATIVO)
-                        .orElse(null);
-
-                responsavelLiga = membro != null
-                        && membro.getCargo() != null
-                        && membro.getCargo().getPermissoes() != null
-                        && membro.getCargo().getPermissoes()
-                                .contains(Permissao.REGISTRAR_PRESENCA);
-            }
-        }
-
-        if (!administrativo && !criador && !responsavelLiga) {
-            throw new ConflitoException(
-                    "Você não tem permissão para consultar as presenças deste evento");
-        }
+        autorizacaoEvento.exigirOperacao(
+                evento,
+                usuario,
+                Permissao.REGISTRAR_PRESENCA,
+                "Você não tem permissão para consultar as presenças deste evento");
 
         return presencaRepository
                 .buscarListaCompletaPorEvento(eventoId)

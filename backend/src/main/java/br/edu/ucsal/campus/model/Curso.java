@@ -29,6 +29,12 @@ public class Curso {
     public Curso() {}
     public Curso(String nome) { this.nome = nome; }
 
+    public boolean isCoordenadoPor(Long usuarioId) {
+        return coordenador != null
+                && coordenador.getUsuario() != null
+                && coordenador.getUsuario().getId().equals(usuarioId);
+    }
+
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }

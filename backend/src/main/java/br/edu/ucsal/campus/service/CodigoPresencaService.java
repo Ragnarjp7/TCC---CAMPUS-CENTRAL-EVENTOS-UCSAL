@@ -5,13 +5,10 @@ import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
 import br.edu.ucsal.campus.model.CodigoPresenca;
 import br.edu.ucsal.campus.model.Evento;
-import br.edu.ucsal.campus.model.MembroLiga;
-import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.Permissao;
-import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.repository.CodigoPresencaRepository;
 import br.edu.ucsal.campus.repository.EventoRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEvento;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import com.google.zxing.BarcodeFormat;
@@ -35,18 +32,18 @@ public class CodigoPresencaService {
 
     private final CodigoPresencaRepository codigoRepository;
     private final EventoRepository eventoRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final AutorizacaoEvento autorizacaoEvento;
 
     private final SecureRandom secureRandom = new SecureRandom();
 
     public CodigoPresencaService(
             CodigoPresencaRepository codigoRepository,
             EventoRepository eventoRepository,
-            MembroLigaRepository membroLigaRepository) {
+            AutorizacaoEvento autorizacaoEvento) {
 
         this.codigoRepository = codigoRepository;
         this.eventoRepository = eventoRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.autorizacaoEvento = autorizacaoEvento;
     }
 
     /**
@@ -130,49 +127,16 @@ public class CodigoPresencaService {
         }
     }
 
+    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da liga com REGISTRAR_PRESENCA
     private void validarPermissao(
             Evento evento,
             UsuarioAutenticado usuario) {
 
-        if (usuario == null || usuario.id() == null) {
-            throw new ConflitoException(
-                    "É necessário estar autenticado");
-        }
-
-        if (usuario.papeis() != null
-                && (usuario.papeis().contains(Papel.ADMIN)
-                || usuario.papeis().contains(Papel.CAEX))) {
-            return;
-        }
-
-        // O criador do evento pode gerar o QR Code mesmo que
-        // não seja membro da liga responsável.
-        if (evento.getCriadoPor() != null
-                && evento.getCriadoPor().getId().equals(usuario.id())) {
-            return;
-        }
-
-        if (evento.getLiga() == null) {
-            throw new ConflitoException(
-                    "O evento não possui uma liga responsável");
-        }
-
-        MembroLiga membro = membroLigaRepository.buscarMembroAtivo(
-                usuario.id(),
-                evento.getLiga().getId(),
-                StatusMembro.ATIVO
-        ).orElseThrow(() ->
-                new ConflitoException(
-                        "Você não é membro ativo da liga responsável"));
-
-        if (membro.getCargo() == null
-                || membro.getCargo().getPermissoes() == null
-                || !membro.getCargo().getPermissoes()
-                        .contains(Permissao.REGISTRAR_PRESENCA)) {
-
-            throw new ConflitoException(
-                    "Seu cargo não possui permissão para registrar presença");
-        }
+        autorizacaoEvento.exigirOperacao(
+                evento,
+                usuario,
+                Permissao.REGISTRAR_PRESENCA,
+                "Você não tem permissão para gerar o QR Code de presença deste evento");
     }
 
     private String gerarTokenUnico() {

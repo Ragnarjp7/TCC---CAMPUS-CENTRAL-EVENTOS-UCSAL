@@ -4,7 +4,6 @@ import br.edu.ucsal.campus.dto.DTOAlunoRequest;
 import br.edu.ucsal.campus.dto.DTOAlunoResponse;
 import br.edu.ucsal.campus.dto.DTOAlunoPerfilRequest;
 import br.edu.ucsal.campus.dto.DTOInscricaoResponse;
-import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.SituacaoAcademica;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 import br.edu.ucsal.campus.service.AlunoService;
@@ -48,6 +47,7 @@ public class AlunoController {
         return ResponseEntity.ok(alunoService.buscarPorId(id));
     }
 
+    // Cadastro de aluno: CAEX/ADMIN (qualquer curso) ou coordenador (próprio curso)
     @PostMapping
     public ResponseEntity<DTOAlunoResponse> criar(
             @RequestBody DTOAlunoRequest aluno,
@@ -79,11 +79,7 @@ public class AlunoController {
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        if (usuario == null
-                || usuario.papeis() == null
-                || (!usuario.papeis().contains(Papel.CAEX)
-                && !usuario.papeis().contains(Papel.ADMIN))) {
-
+        if (usuario == null || !usuario.isGestaoInstitucional()) {
             throw new AccessDeniedException(
                     "Você não tem permissão para consultar as inscrições deste aluno");
         }

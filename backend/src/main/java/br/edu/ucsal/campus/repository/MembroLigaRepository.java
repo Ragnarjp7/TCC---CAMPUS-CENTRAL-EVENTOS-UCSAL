@@ -2,7 +2,6 @@ package br.edu.ucsal.campus.repository;
 
 import br.edu.ucsal.campus.model.MembroLiga;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
-import br.edu.ucsal.campus.model.enums.Permissao;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -46,38 +45,6 @@ public interface MembroLigaRepository extends JpaRepository<MembroLiga, Long> {
 
     // Verifica se existe algum vínculo histórico com o cargo
     boolean existsByCargoId(Long cargoId);
-
-    // Conta membros ativos que possuem determinada permissão na liga
-    @Query("""
-            SELECT COUNT(m)
-            FROM MembroLiga m
-            JOIN m.cargo c
-            JOIN c.permissoes p
-            WHERE m.liga.id = :ligaId
-            AND m.status = :status
-            AND p = :permissao
-            """)
-    long contarMembrosAtivosComPermissao(
-            @Param("ligaId") Long ligaId,
-            @Param("status") StatusMembro status,
-            @Param("permissao") Permissao permissao);
-
-    // Conta membros ativos com determinada permissão em um cargo específico
-    @Query("""
-            SELECT COUNT(m)
-            FROM MembroLiga m
-            JOIN m.cargo c
-            JOIN c.permissoes p
-            WHERE m.liga.id = :ligaId
-            AND c.id = :cargoId
-            AND m.status = :status
-            AND p = :permissao
-            """)
-    long contarMembrosAtivosComPermissaoNoCargo(
-            @Param("ligaId") Long ligaId,
-            @Param("cargoId") Long cargoId,
-            @Param("status") StatusMembro status,
-            @Param("permissao") Permissao permissao);
 
     // Vínculos do usuário (com liga e cargo) para montar o perfil logado
     @EntityGraph(attributePaths = { "liga", "cargo" })
