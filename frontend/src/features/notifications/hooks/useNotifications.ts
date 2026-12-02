@@ -1,11 +1,16 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { getErrorMessage } from "@/shared/api/errors";
 import { resolveViewState } from "@/shared/state/viewState";
 import { fetchNotifications, markNotificationAsRead } from "../services/notificationsService";
 import type { AppNotification } from "../types";
 
-const QUERY_KEY = ["notifications"] as const;
+/** Tudo sob ["notifications"]: quem gera uma notificação invalida esse prefixo. */
+export const notificationKeys = {
+  all: ["notifications"] as const,
+  forUser: (email: string | null) => ["notifications", email] as const,
+};
 
 /** Mais recentes primeiro (ordem inversa de chegada). */
 const newestFirst = (items: AppNotification[]) =>
@@ -13,21 +18,23 @@ const newestFirst = (items: AppNotification[]) =>
 
 export function useNotifications(enabled: boolean) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const queryKey = notificationKeys.forUser(user?.email ?? null);
   const query = useQuery({
-    queryKey: QUERY_KEY,
-    queryFn: fetchNotifications,
+    queryKey,
+    queryFn: () => fetchNotifications(user!),
     select: newestFirst,
-    enabled,
+    enabled: enabled && user !== null,
   });
 
   const markAsRead = useMutation({
     mutationFn: markNotificationAsRead,
     onMutate: (id) => {
-      queryClient.setQueryData<AppNotification[]>(QUERY_KEY, (old) =>
+      queryClient.setQueryData<AppNotification[]>(queryKey, (old) =>
         old?.map((n) => (n.id === id ? { ...n, lida: true } : n)),
       );
     },
-    onError: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
+    onError: () => queryClient.invalidateQueries({ queryKey }),
   });
 
   const notifications = query.data ?? [];

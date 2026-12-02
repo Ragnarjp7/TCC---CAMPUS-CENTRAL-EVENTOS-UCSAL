@@ -65,8 +65,9 @@ const ActionButton = ({ label, onPress, disabled, testID }: { label: string; onP
 const NotificationDetails = ({ notification }: { notification: AppNotification }) => {
   const navigation = useNavigation();
   const type = getNotificationType(notification);
-  const { id, descricao, eventoId } = notification;
-  const eventQuery = useEvent(eventoId);
+  const { id, descricao, eventoId, publicacaoId } = notification;
+  // Proposta em análise ainda não é um evento público: não há o que carregar em /eventos/{id}
+  const eventQuery = useEvent(type === "ANALISE_EVENTO" ? null : eventoId);
   const event = eventQuery.data;
 
   return (
@@ -77,7 +78,7 @@ const NotificationDetails = ({ notification }: { notification: AppNotification }
         </Text>
       ) : null}
 
-      {eventoId != null &&
+      {eventoId != null && type !== "ANALISE_EVENTO" &&
         (eventQuery.isPending ? (
           <ActivityIndicator testID={`notification-card-${id}-loading`} size="small" color={colors.slate500} style={{ alignSelf: "flex-start" }} />
         ) : event ? (
@@ -90,7 +91,22 @@ const NotificationDetails = ({ notification }: { notification: AppNotification }
           <Text className="text-xs text-slate-500">Não foi possível carregar os detalhes do evento.</Text>
         ))}
 
-      {!descricao && eventoId == null && <Text className="text-xs text-slate-500">Sem mais detalhes.</Text>}
+      {!descricao && eventoId == null && publicacaoId == null && <Text className="text-xs text-slate-500">Sem mais detalhes.</Text>}
+
+      {type === "ANALISE_EVENTO" && eventoId != null && (
+        <ActionButton
+          testID={`notification-card-${id}-action`}
+          label="Ver proposta"
+          onPress={() => navigation.navigate("ReviewEvent", { eventId: eventoId })}
+        />
+      )}
+      {type === "PUBLICACAO" && publicacaoId != null && (
+        <ActionButton
+          testID={`notification-card-${id}-action`}
+          label="Ver publicação"
+          onPress={() => navigation.navigate("ReviewPost", { postId: publicacaoId })}
+        />
+      )}
 
       {type === "EVENTO" && eventoId != null && (
         <ActionButton
