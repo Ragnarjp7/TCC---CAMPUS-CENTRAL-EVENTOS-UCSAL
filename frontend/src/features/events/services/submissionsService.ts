@@ -4,10 +4,12 @@
  * Fluxo: criar (AGUARDANDO_ANALISE) → CAEX aprova, pede ajustes ou rejeita →
  * com ajustes, o responsável edita e reenvia (volta para AGUARDANDO_ANALISE) → aprovado aparece no feed.
  */
+import { isInstitutionalManager } from "@/features/auth/permissions";
 import type { AuthUser } from "@/features/auth/types";
 import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
 import { ApiError } from "@/shared/api/errors";
+import { pushNotification, REVIEWERS } from "@/features/notifications/localNotifications";
 import { EVENT_CATEGORIES, EVENTS } from "../data/mock";
 import { EVENT_MONTHS, formatHour, parseLocalDateTime } from "../dates";
 import type {
@@ -74,20 +76,25 @@ export async function fetchSubmission(id: number): Promise<EventSubmission> {
   return clone(findMock(id));
 }
 
-/** RF27 - Cadastra o evento; ele entra na fila da CAEX (POST /eventos). */
+/**
+ * RF27 - Cadastra o evento (POST /eventos). Ele entra na fila da CAEX,
+ * exceto quando quem cadastra é a própria CAEX ou o ADMIN: aí já nasce aprovado.
+ */
 export async function createEvent(body: EventoRequestDTO, author: AuthUser): Promise<EventSubmission> {
   if (!isMockApi) return toSubmission(await apiRequest<EventoAnaliseDTO>("/eventos", { method: "POST", body }));
 
   await delay(500);
   const now = localNowIso();
+  const direct = isInstitutionalManager(author);
   const created: EventSubmission = {
     ...fromRequest(body, mock.nextId++),
-    status: "AGUARDANDO_ANALISE",
+    status: direct ? "APROVADO" : "AGUARDANDO_ANALISE",
     responsible: { id: author.id, name: author.name, email: author.email },
-    caexNote: null,
+    caexNote: direct ? "Evento cadastrado diretamente pelo CAEX." : null,
     submittedAt: now,
   };
   mock.list.push(created);
+  if (!direct) notifyReviewers(created, false);
   return clone(created);
 }
 
@@ -106,6 +113,7 @@ export async function resubmitEvent(id: number, body: EventoRequestDTO): Promise
     status: "AGUARDANDO_ANALISE",
     submittedAt: localNowIso(),
   });
+  notifyReviewers(current, true);
   return clone(current);
 }
 
@@ -121,15 +129,42 @@ export async function decideEvent(id: number, decision: ReviewDecision, note: st
   if (current.status !== "AGUARDANDO_ANALISE") {
     throw new ApiError("client", 409, `Não é possível mudar o status de ${current.status} para ${decision}`);
   }
-  if (!note.trim()) throw new ApiError("client", 400, "A observação é obrigatória para registrar a decisão do CAEX");
+  if (decision !== "APROVADO" && !note.trim()) {
+    throw new ApiError("client", 400, "A observação é obrigatória para solicitar ajustes ou rejeitar o evento");
+  }
 
   current.status = decision;
-  current.caexNote = note.trim();
+  current.caexNote = note.trim() || null;
   // no mock, o evento aprovado passa a aparecer no feed público
   if (decision === "APROVADO" && !EVENTS.some((e) => e.id === id)) EVENTS.push(toMockCampusEvent(current));
+
+  // com a API, quem avisa o responsável é o backend (NotificacaoService.notificarResponsaveis)
+  const message: Record<ReviewDecision, string> = {
+    APROVADO: `Seu evento "${current.title}" foi aprovado pela CAEX e já está no feed.`,
+    AJUSTES_SOLICITADOS: `A CAEX pediu ajustes no evento "${current.title}".`,
+    REJEITADO: `Seu evento "${current.title}" não foi aprovado pela CAEX.`,
+  };
+  pushNotification({
+    destinatarioEmail: current.responsible.email ?? undefined,
+    // aprovado vira evento público (tela do evento); nos outros casos o responsável vê a proposta e o feedback
+    tipo: decision === "APROVADO" ? "EVENTO" : "ANALISE_EVENTO",
+    eventoId: current.id,
+    mensagem: message[decision],
+    descricao: `Feedback da CAEX: ${current.caexNote}`,
+  });
 }
 
 // ---------- Modo mock: tudo em memória ----------
+
+function notifyReviewers(s: EventSubmission, resubmitted: boolean) {
+  pushNotification({
+    destinatarioPapeis: REVIEWERS,
+    tipo: "ANALISE_EVENTO",
+    eventoId: s.id,
+    mensagem: resubmitted ? `Proposta reenviada com ajustes: "${s.title}".` : `Nova proposta de evento aguardando análise: "${s.title}".`,
+    descricao: `Enviada por ${s.leagueName ?? s.responsible.name}.`,
+  });
+}
 
 const clone = (s: EventSubmission): EventSubmission => ({ ...s, responsible: { ...s.responsible } });
 

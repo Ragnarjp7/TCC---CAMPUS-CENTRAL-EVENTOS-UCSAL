@@ -101,6 +101,8 @@ export interface EventProposal {
   valor: string;
   linkInscricao: string;
   // 5–7
+  /** Imagem de capa (URI local até o backend aceitar upload); "" = sem imagem. */
+  imagem: string;
   linkPecas: string;
   observacoes: string;
   lgpd: boolean;
@@ -154,6 +156,7 @@ export const emptyProposal = (prefill: Partial<EventProposal> = {}): EventPropos
   investimento: null,
   valor: "",
   linkInscricao: "",
+  imagem: "",
   linkPecas: "",
   observacoes: "",
   lgpd: false,

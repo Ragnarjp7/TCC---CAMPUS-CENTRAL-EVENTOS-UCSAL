@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { notificationKeys } from "@/features/notifications/hooks/useNotifications";
 import {
   createEvent,
   decideEvent,
@@ -16,10 +17,17 @@ export const submissionKeys = {
   detail: (id: number) => ["events", "submission", id] as const,
 };
 
-/** Mudanças de situação afetam o feed, o detalhe, a fila da CAEX e "Meus eventos": tudo sob ["events"]. */
+/**
+ * Mudanças de situação afetam o feed, o detalhe, a fila da CAEX e "Meus envios" (tudo sob ["events"])
+ * e geram notificações para a CAEX ou para o responsável.
+ */
 const useInvalidateEvents = () => {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: ["events"] });
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["events"] }),
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
+    ]);
 };
 
 /** RF27 - Eventos pelos quais o usuário responde. */

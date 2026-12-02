@@ -101,12 +101,12 @@ export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
   // RF27 (criar e acompanhar eventos) e RF29 (análise pela CAEX), conforme o perfil
   const eventItems: MenuItem[] = [
     ...(can(user, "event:review")
-      ? [{ key: "review", label: "Análise de eventos", icon: ClipboardCheck, onPress: () => navigation.navigate("ReviewQueue") }]
+      ? [{ key: "review", label: "Análise da CAEX", icon: ClipboardCheck, onPress: () => navigation.navigate("ReviewQueue") }]
       : []),
-    ...(can(user, "event:create")
+    ...(can(user, "event:create") || can(user, "post:create")
       ? [
-          { key: "create-event", label: "Criar evento", icon: CalendarPlus, onPress: () => navigation.navigate("CreateEvent") },
-          { key: "my-events", label: "Meus eventos", icon: CalendarCheck, onPress: () => navigation.navigate("MyEvents") },
+          { key: "create-event", label: "Criar evento ou publicação", icon: CalendarPlus, onPress: () => navigation.navigate("CreateEvent") },
+          { key: "my-events", label: "Meus envios", icon: CalendarCheck, onPress: () => navigation.navigate("MyEvents") },
         ]
       : []),
   ];

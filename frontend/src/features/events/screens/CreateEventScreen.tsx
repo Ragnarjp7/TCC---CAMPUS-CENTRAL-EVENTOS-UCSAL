@@ -1,15 +1,20 @@
 import { useMemo, useRef, useState } from "react";
 import type { ComponentRef, ReactNode } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import type { TextInputProps } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Check, ChevronLeft, MessageSquareWarning } from "lucide-react-native";
+import { CalendarPlus, Check, MessageSquareWarning, Newspaper } from "lucide-react-native";
 import { colors } from "@/shared/theme/colors";
-import type { RootScreenProps } from "@/navigation/types";
+import type { RootScreenProps, SubmissionKind } from "@/navigation/types";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { isInstitutional, leaguesWith } from "@/features/auth/permissions";
+import { can, isInstitutional, leaguesWith } from "@/features/auth/permissions";
 import { getErrorMessage } from "@/shared/api/errors";
 import { StateView } from "@/shared/components/StateView";
+import { ErrorText, FormField, ImagePickerField, Label, OptionGroup } from "@/shared/components/form";
+import { ScreenHeader } from "@/shared/components/ScreenHeader";
+import { Segmented } from "@/shared/components/Segmented";
+import type { SegmentedItem } from "@/shared/components/Segmented";
+import { PostForm } from "@/features/posts/components/PostForm";
+import { usePost } from "@/features/posts/hooks/usePosts";
 import {
   ABRANGENCIAS,
   APRESENTACAO_MAX,
@@ -33,7 +38,7 @@ import {
 } from "../proposal";
 import type { EventProposal, ProposalErrors, ProposalField, YesNo } from "../proposal";
 import { useEventCategories } from "../hooks/useEventCategories";
-import { useSubmission, useSubmitEvent } from "../hooks/useSubmissions";
+import { useSubmission } from "../hooks/useSubmissions";
 import type { EventSubmission } from "../types";
 
 // ---------- Seções (usadas para rolar até o primeiro erro) ----------
@@ -49,6 +54,7 @@ const FIELD_SECTION: Partial<Record<ProposalField, SectionId>> = {
   investimento: "investimento",
   valor: "investimento",
   linkInscricao: "investimento",
+  imagem: "pecas",
   linkPecas: "pecas",
   observacoes: "observacoes",
   lgpd: "lgpd",
@@ -70,16 +76,6 @@ const YES_NO: { value: YesNo; label: string }[] = [
 const asOptions = (list: readonly string[]) => list.map((v) => ({ value: v, label: v }));
 
 // ---------- Componentes do formulário ----------
-
-const Label = ({ text, required }: { text: string; required?: boolean }) => (
-  <Text className="text-xs font-semibold text-slate-400">
-    {text}
-    {required && <Text className="text-red-500"> *</Text>}
-  </Text>
-);
-
-const ErrorText = ({ message }: { message?: string }) =>
-  message ? <Text className="text-[11px] font-medium text-red-500">{message}</Text> : null;
 
 interface SectionProps {
   id: SectionId;
@@ -104,92 +100,6 @@ const Section = ({ id, number, title, children, onMeasure }: SectionProps) => (
     {children}
   </View>
 );
-
-interface FormFieldProps extends TextInputProps {
-  label: string;
-  required?: boolean;
-  error?: string;
-  hint?: string;
-  className?: string;
-  testID: string;
-}
-
-const FormField = ({ label, required, error, hint, className = "", testID, multiline, ...props }: FormFieldProps) => (
-  <View className={`gap-1.5 ${className}`}>
-    <Label text={label} required={required} />
-    <TextInput
-      testID={testID}
-      placeholderTextColor={colors.slate300}
-      multiline={multiline}
-      textAlignVertical={multiline ? "top" : "center"}
-      className={`w-full rounded-xl border bg-slate-50 px-3.5 text-sm text-slate-500 focus:border-brand ${
-        error ? "border-red-400" : "border-slate-200"
-      } ${multiline ? "min-h-24 py-3" : "h-11"}`}
-      {...props}
-    />
-    {error ? <ErrorText message={error} /> : hint ? <Text className="text-[11px] text-slate-400">{hint}</Text> : null}
-  </View>
-);
-
-interface OptionGroupProps<T extends string> {
-  label: string;
-  required?: boolean;
-  error?: string;
-  options: { value: T; label: string }[];
-  testID: string;
-  /** "row" para poucas opções curtas (Sim/Não), "list" para opções longas. */
-  layout?: "row" | "list";
-  multiple?: boolean;
-  value: T | null | T[];
-  onChange: (value: T) => void;
-}
-
-function OptionGroup<T extends string>({
-  label,
-  required,
-  error,
-  options,
-  testID,
-  layout = "list",
-  multiple = false,
-  value,
-  onChange,
-}: OptionGroupProps<T>) {
-  const isSelected = (v: T) => (Array.isArray(value) ? value.includes(v) : value === v);
-
-  return (
-    <View className="gap-2" testID={testID}>
-      <Label text={label} required={required} />
-      <View className={layout === "row" ? "flex-row flex-wrap gap-2" : "gap-2"}>
-        {options.map((opt) => {
-          const selected = isSelected(opt.value);
-          return (
-            <Pressable
-              key={opt.value}
-              testID={`${testID}-${opt.value}`}
-              accessibilityRole={multiple ? "checkbox" : "radio"}
-              accessibilityState={multiple ? { checked: selected } : { selected }}
-              onPress={() => onChange(opt.value)}
-              className={`flex-row items-center gap-2.5 rounded-xl border px-3.5 py-3 active:opacity-80 ${
-                layout === "row" ? "min-w-24 flex-1" : ""
-              } ${selected ? "border-brand bg-brand-soft" : error ? "border-red-300 bg-slate-50" : "border-slate-200 bg-slate-50"}`}
-            >
-              <View
-                className={`size-5 items-center justify-center border-2 ${multiple ? "rounded-md" : "rounded-full"} ${
-                  selected ? "border-brand bg-brand" : "border-slate-300 bg-white"
-                }`}
-              >
-                {selected && (multiple ? <Check size={12} color={colors.white} strokeWidth={3} /> : <View className="size-2 rounded-full bg-white" />)}
-              </View>
-              <Text className={`flex-1 text-sm ${selected ? "font-semibold text-brand" : "text-slate-500"}`}>{opt.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-      <ErrorText message={error} />
-    </View>
-  );
-}
 
 interface AgreeBoxProps {
   label: string;
@@ -231,59 +141,124 @@ const AgreeBox = ({ label, checked, error, testID, onToggle }: AgreeBoxProps) =>
 
 // ---------- Tela ----------
 
-const Header = ({ title, onBack }: { title: string; onBack: () => void }) => (
-  <View className="flex-row items-center gap-3 px-5 py-3.5">
-    <Pressable
-      testID="create-event-back-button"
-      accessibilityRole="button"
-      accessibilityLabel="Voltar"
-      onPress={onBack}
-      className="size-9 items-center justify-center rounded-full bg-brand active:opacity-80"
-    >
-      <ChevronLeft size={20} color={colors.white} strokeWidth={2.5} />
-    </Pressable>
-    <Text className="text-lg font-extrabold text-slate-500">{title}</Text>
-  </View>
-);
+const KIND_ITEMS: SegmentedItem<SubmissionKind>[] = [
+  { value: "event", label: "Evento", icon: CalendarPlus },
+  { value: "post", label: "Publicação", icon: Newspaper },
+];
 
 /**
- * RF27 - Nova proposta, ou reenvio após a CAEX pedir ajustes (`eventId` na rota).
- * No reenvio, espera carregar o evento para montar o formulário já preenchido.
+ * Tela "Criar": no topo o usuário escolhe entre propor um evento (RF27) ou fazer uma publicação (RF05/RF06).
+ * Com `eventId` ou `postId` na rota, é o reenvio após a CAEX pedir ajustes (sem a escolha).
+ * Em todos os casos, "Revisar e enviar" leva à tela de confirmação antes de mandar para a CAEX.
  */
 export default function CreateEventScreen({ navigation, route }: RootScreenProps<"CreateEvent">) {
   const eventId = route.params?.eventId ?? null;
+  const postId = route.params?.postId ?? null;
+
+  if (postId != null) return <EditPost navigation={navigation} postId={postId} />;
+  if (eventId != null) return <EditEvent navigation={navigation} eventId={eventId} />;
+  return <NewSubmission navigation={navigation} initialKind={route.params?.kind} />;
+}
+
+type Navigation = RootScreenProps<"CreateEvent">["navigation"];
+
+/** Os dois formulários ficam montados: trocar de aba não perde o que já foi preenchido. */
+function NewSubmission({ navigation, initialKind }: { navigation: Navigation; initialKind?: SubmissionKind }) {
+  const { user } = useAuth();
+  const kinds = KIND_ITEMS.filter((k) => can(user, k.value === "event" ? "event:create" : "post:create"));
+  const [kind, setKind] = useState<SubmissionKind>(() =>
+    kinds.some((k) => k.value === initialKind) ? (initialKind as SubmissionKind) : (kinds[0]?.value ?? "event"),
+  );
+
+  const allows = (k: SubmissionKind) => kinds.length === 0 ? k === "event" : kinds.some((i) => i.value === k);
+  const switcher =
+    kinds.length > 1 ? (
+      <View className="px-5 pb-3">
+        <Segmented testID="create-kind" items={kinds} value={kind} onChange={setKind} />
+      </View>
+    ) : null;
+
+  return (
+    <View className="flex-1 bg-white">
+      {allows("event") && (
+        <View className="flex-1" style={{ display: kind === "event" ? "flex" : "none" }}>
+          <ProposalForm navigation={navigation} editing={null} kindSwitch={switcher} />
+        </View>
+      )}
+      {allows("post") && (
+        <View className="flex-1" style={{ display: kind === "post" ? "flex" : "none" }}>
+          <PostForm navigation={navigation} editing={null} kindSwitch={switcher} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+interface LoadingFormProps {
+  title: string;
+  isError: boolean;
+  error: unknown;
+  onRetry: () => void;
+  onBack: () => void;
+}
+
+const LoadingForm = ({ title, isError, error, onRetry, onBack }: LoadingFormProps) => (
+  <SafeAreaView testID="create-event-screen" edges={["top", "bottom"]} className="flex-1 bg-white">
+    <ScreenHeader title={title} onBack={onBack} backTestID="create-event-back-button" />
+    <StateView
+      testID="create-event-state-view"
+      state={isError ? "error" : "loading"}
+      errorMessage={getErrorMessage(error)}
+      emptyMessage=""
+      onRetry={onRetry}
+    />
+  </SafeAreaView>
+);
+
+/** Reenvio de evento: espera carregar para montar o formulário já preenchido. */
+function EditEvent({ navigation, eventId }: { navigation: Navigation; eventId: number }) {
   const query = useSubmission(eventId);
-
-  if (eventId == null) return <ProposalForm navigation={navigation} editing={null} />;
-
   if (!query.data) {
     return (
-      <SafeAreaView testID="create-event-screen" edges={["top", "bottom"]} className="flex-1 bg-white">
-        <Header title="Ajustar proposta" onBack={() => navigation.goBack()} />
-        <StateView
-          testID="create-event-state-view"
-          state={query.isError ? "error" : "loading"}
-          errorMessage={getErrorMessage(query.error)}
-          emptyMessage=""
-          onRetry={() => void query.refetch()}
-        />
-      </SafeAreaView>
+      <LoadingForm
+        title="Ajustar proposta"
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        onBack={() => navigation.goBack()}
+      />
     );
   }
-
   return <ProposalForm navigation={navigation} editing={query.data} />;
 }
 
-interface ProposalFormProps {
-  navigation: RootScreenProps<"CreateEvent">["navigation"];
-  /** Evento sendo reenviado após ajustes; null = nova proposta. */
-  editing: EventSubmission | null;
+function EditPost({ navigation, postId }: { navigation: Navigation; postId: number }) {
+  const query = usePost(postId);
+  if (!query.data) {
+    return (
+      <LoadingForm
+        title="Ajustar publicação"
+        isError={query.isError}
+        error={query.error}
+        onRetry={() => void query.refetch()}
+        onBack={() => navigation.goBack()}
+      />
+    );
+  }
+  return <PostForm navigation={navigation} editing={query.data} />;
 }
 
-function ProposalForm({ navigation, editing }: ProposalFormProps) {
+interface ProposalFormProps {
+  navigation: Navigation;
+  /** Evento sendo reenviado após ajustes; null = nova proposta. */
+  editing: EventSubmission | null;
+  /** Escolha Evento | Publicação, exibida logo abaixo do cabeçalho. */
+  kindSwitch?: ReactNode;
+}
+
+function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   const { user } = useAuth();
   const categories = useEventCategories();
-  const submitMutation = useSubmitEvent(editing?.id ?? null);
 
   // RF27: estudante só cria pela liga em que preside (cargo com CRIAR_EVENTO);
   // professor e coordenador podem criar sem liga.
@@ -340,10 +315,8 @@ function ProposalForm({ navigation, editing }: ProposalFormProps) {
     sectionY.current[id] = y;
   };
 
-  const leave = () => (editing ? navigation.goBack() : navigation.replace("MyEvents"));
-
-  const submit = async () => {
-    if (submitMutation.isPending) return;
+  /** Valida e leva para a tela de confirmação; o envio de fato acontece lá. */
+  const review = () => {
     setSubmitted(true);
     const found = validateProposal(form, rules);
     const fields = Object.keys(found) as ProposalField[];
@@ -359,18 +332,7 @@ function ProposalForm({ navigation, editing }: ProposalFormProps) {
       return;
     }
 
-    try {
-      await submitMutation.mutateAsync(toEventoRequest(form));
-    } catch (error) {
-      Alert.alert(editing ? "Não foi possível reenviar" : "Não foi possível enviar", getErrorMessage(error));
-      return;
-    }
-
-    Alert.alert(
-      editing ? "Proposta reenviada" : "Proposta enviada",
-      `"${form.titulo.trim()}" foi ${editing ? "reenviada" : "submetida"} à avaliação da CAEX. Você será notificado sobre o resultado.`,
-      [{ text: "OK", onPress: leave }],
-    );
+    navigation.navigate("ConfirmSubmission", { kind: "event", body: toEventoRequest(form), eventId: editing?.id });
   };
 
   const confirmLeave = () => {
@@ -389,7 +351,12 @@ function ProposalForm({ navigation, editing }: ProposalFormProps) {
   return (
     <SafeAreaView testID="create-event-screen" edges={["top", "bottom"]} className="flex-1 bg-white">
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} className="flex-1">
-        <Header title={editing ? "Ajustar proposta" : "Proposta de evento"} onBack={confirmLeave} />
+        <ScreenHeader
+          title={editing ? "Ajustar proposta" : kindSwitch ? "Criar" : "Proposta de evento"}
+          onBack={confirmLeave}
+          backTestID="create-event-back-button"
+        />
+        {kindSwitch}
 
         <ScrollView
           ref={scrollRef}
@@ -793,6 +760,12 @@ function ProposalForm({ navigation, editing }: ProposalFormProps) {
 
           {/* 5. PEÇAS PUBLICITÁRIAS */}
           <Section id="pecas" number={5} title="Peças publicitárias" onMeasure={measure}>
+            <ImagePickerField
+              testID="proposal-imagem"
+              label="Imagem de capa do evento"
+              value={form.imagem || null}
+              onChange={(uri) => set("imagem", uri ?? "")}
+            />
             <FormField
               testID="proposal-link-pecas"
               label="5.1 - Link (drive) com as peças de divulgação"
@@ -828,16 +801,13 @@ function ProposalForm({ navigation, editing }: ProposalFormProps) {
           <Pressable
             testID="create-event-publish-button"
             accessibilityRole="button"
-            accessibilityState={{ busy: submitMutation.isPending, disabled: submitMutation.isPending }}
-            disabled={submitMutation.isPending}
-            onPress={() => void submit()}
+            onPress={review}
             className={`mt-2 h-12 w-full flex-row items-center justify-center gap-2 rounded-full bg-brand active:opacity-80 ${
-              form.lgpd && !submitMutation.isPending ? "" : "opacity-60"
+              form.lgpd ? "" : "opacity-60"
             }`}
           >
-            {submitMutation.isPending && <ActivityIndicator size="small" color={colors.white} />}
             <Text className="text-sm font-semibold text-white">
-              {submitMutation.isPending ? "Enviando..." : editing ? "Reenviar proposta" : "Enviar proposta"}
+              {editing ? "Revisar e reenviar" : "Revisar e enviar"}
             </Text>
           </Pressable>
         </ScrollView>

@@ -11,8 +11,10 @@ import HomeScreen from "@/features/feed/screens/HomeScreen";
 import EventDetailScreen from "@/features/events/screens/EventDetailScreen";
 import CreateEventScreen from "@/features/events/screens/CreateEventScreen";
 import MyEventsScreen from "@/features/events/screens/MyEventsScreen";
+import ConfirmSubmissionScreen from "@/features/submissions/screens/ConfirmSubmissionScreen";
 import ReviewQueueScreen from "@/features/review/screens/ReviewQueueScreen";
 import ReviewEventScreen from "@/features/review/screens/ReviewEventScreen";
+import ReviewPostScreen from "@/features/posts/screens/ReviewPostScreen";
 import NotificationsScreen from "@/features/notifications/screens/NotificationsScreen";
 import MenuScreen from "@/features/menu/screens/MenuScreen";
 import CertificatesScreen from "@/features/certificates/screens/CertificatesScreen";
@@ -41,11 +43,13 @@ export default function RootNavigator() {
         <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="Menu" component={MenuScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="ConfirmSubmission" component={ConfirmSubmissionScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="Placeholder" component={PlaceholderScreen} options={({ route }) => ({ animation: "slide_from_right", headerShown: true, title: route.params.title })} />
         <Stack.Screen name="Certificates" component={CertificatesScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Certificados" }} />
-        <Stack.Screen name="MyEvents" component={MyEventsScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Meus eventos" }} />
-        <Stack.Screen name="ReviewQueue" component={ReviewQueueScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Análise de eventos" }} />
+        <Stack.Screen name="MyEvents" component={MyEventsScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Meus envios" }} />
+        <Stack.Screen name="ReviewQueue" component={ReviewQueueScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Análise da CAEX" }} />
         <Stack.Screen name="ReviewEvent" component={ReviewEventScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Análise do evento" }} />
+        <Stack.Screen name="ReviewPost" component={ReviewPostScreen} options={{ animation: "slide_from_right", headerShown: true, title: "Análise da publicação" }} />
       </Stack.Navigator>
     </NavigationContainer>
   );
