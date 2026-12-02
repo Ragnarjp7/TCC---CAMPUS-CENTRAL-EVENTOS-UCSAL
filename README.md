@@ -119,6 +119,23 @@ Use o IP do computador na rede (consulte `ipconfig` no Windows), não `localhost
 npx expo start -c
 ```
 
+## Regras de permissão
+
+O filtro (`SecurityConfig`) barra por papel global; as regras que dependem do recurso ficam em `security/AutorizacaoLiga` e `security/AutorizacaoEvento`, usadas por todos os serviços.
+
+| Ação | Quem pode |
+| --- | --- |
+| Cadastrar aluno | CAEX e ADMIN (qualquer curso); coordenador (só o próprio curso) |
+| Criar evento sem liga | Professor, coordenador, CAEX e ADMIN |
+| Criar evento por uma liga | Presidência da liga, professor orientador, CAEX e ADMIN |
+| Aprovar/pedir ajustes/rejeitar evento | CAEX e ADMIN (eventos criados por eles já nascem aprovados) |
+| Ver inscritos, gerar QR Code, emitir certificados | CAEX, ADMIN, quem criou o evento, o orientador ou membro com `VER_INSCRITOS` / `REGISTRAR_PRESENCA` / `EMITIR_CERTIFICADO` |
+| Gerenciar membros e cargos da liga | Membro com `GERENCIAR_MEMBROS` / `GERENCIAR_CARGOS` |
+
+Dentro da liga não há escalada de privilégio: ninguém concede uma permissão que o próprio cargo não tem, altera o próprio cargo, mexe em quem tem mais permissões que ele ou toca na presidência. A presidência é criada na aprovação da liga com todas as permissões, é a única com `CRIAR_EVENTO` e não pode ser editada, excluída, duplicada nem atribuída pelos alunos.
+
+Respostas de erro: 400 dado inválido, 401 sem login, 403 sem permissão, 404 inexistente, 409 regra de negócio.
+
 ## Verificações
 
 Para executar os testes do backend, use `.\mvnw.cmd test` dentro de `backend/`. Para verificar os tipos do frontend, use `npm run typecheck` dentro de `frontend/`.
