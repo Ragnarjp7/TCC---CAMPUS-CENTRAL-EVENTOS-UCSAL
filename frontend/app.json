@@ -16,7 +16,14 @@
     },
     "plugins": [
       "expo-asset",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O Campus UCSAL usa suas fotos para você adicionar imagens a eventos e publicações.",
+          "cameraPermission": false
+        }
+      ]
     ]
   }
 }
