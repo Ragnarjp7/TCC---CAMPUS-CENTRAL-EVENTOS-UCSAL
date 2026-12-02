@@ -1,0 +1,58 @@
+[
+  {
+    "id": 5001,
+    "titulo": "Community Day",
+    "conteudo": "Participe do AWS Community Day: palestras, workshops e networking sobre computação em nuvem, com a comunidade AWS Salvador e convidados.",
+    "categoria": "Extensão",
+    "visibilidade": "public",
+    "ligaId": 1,
+    "ligaNome": "Liga Acadêmica de Tecnologia",
+    "autorNome": "presidente",
+    "autorEmail": "presidente@ucsal.edu.br",
+    "status": "APROVADO",
+    "observacaoCaex": "Aprovado.",
+    "enviadaHaHoras": 3
+  },
+  {
+    "id": 5002,
+    "titulo": "Projeto de extensão: Código nas Escolas",
+    "conteudo": "Estão abertas as inscrições para voluntários do projeto de extensão que leva oficinas de lógica de programação para escolas públicas de Salvador. Encontros aos sábados pela manhã.",
+    "categoria": "Extensão",
+    "visibilidade": "public",
+    "ligaId": null,
+    "ligaNome": null,
+    "autorNome": "Prof. Carlos Lima",
+    "autorEmail": "professor@ucsal.edu.br",
+    "status": "APROVADO",
+    "observacaoCaex": "Aprovado.",
+    "enviadaHaHoras": 26
+  },
+  {
+    "id": 5003,
+    "titulo": "Seletiva de futsal",
+    "conteudo": "Seletiva aberta para as equipes de futsal masculino e feminino. Compareça de tênis e camisa leve.",
+    "categoria": "Esporte",
+    "visibilidade": "private",
+    "ligaId": null,
+    "ligaNome": null,
+    "autorNome": "Atlética UCSAL",
+    "autorEmail": "coordenador@ucsal.edu.br",
+    "status": "APROVADO",
+    "observacaoCaex": "Aprovado.",
+    "enviadaHaHoras": 30
+  },
+  {
+    "id": 5004,
+    "titulo": "Grupo de estudos para a maratona de programação",
+    "conteudo": "A liga vai montar um grupo de estudos semanal para preparar equipes para a Maratona SBC. Os encontros serão às quintas, no laboratório 3.",
+    "categoria": "Ligas",
+    "visibilidade": "public",
+    "ligaId": 1,
+    "ligaNome": "Liga Acadêmica de Tecnologia",
+    "autorNome": "presidente",
+    "autorEmail": "presidente@ucsal.edu.br",
+    "status": "AGUARDANDO_ANALISE",
+    "observacaoCaex": null,
+    "enviadaHaHoras": 5
+  }
+]

@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import { Lock } from "lucide-react-native";
 import { ImgSlot } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
@@ -34,9 +34,22 @@ export const PostCard = ({ post, onPress }: PostCardProps) => {
         </View>
         {post.visibility === "private" && <Lock testID={`post-card-${post.id}-private-icon`} size={14} color={colors.brand} />}
       </View>
-      <ImgSlot testID={`post-card-${post.id}-cover`} className="h-32 w-full rounded-lg bg-slate-800">
-        <Text testID={`post-card-${post.id}-title`} className="text-base font-extrabold text-white">{post.title}</Text>
-      </ImgSlot>
+      {post.imageUrl ? (
+        <View className="gap-2">
+          <Image
+            testID={`post-card-${post.id}-cover`}
+            source={{ uri: post.imageUrl }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+            className="aspect-video w-full rounded-lg bg-slate-200"
+          />
+          <Text testID={`post-card-${post.id}-title`} className="text-base font-extrabold text-slate-900">{post.title}</Text>
+        </View>
+      ) : (
+        <ImgSlot testID={`post-card-${post.id}-cover`} className="h-32 w-full rounded-lg bg-slate-800">
+          <Text testID={`post-card-${post.id}-title`} className="text-base font-extrabold text-white">{post.title}</Text>
+        </ImgSlot>
+      )}
       <Text testID={`post-card-${post.id}-body`} numberOfLines={4} className="text-xs leading-relaxed text-slate-600">{post.body}</Text>
       {onPress && (
         // sem gap aqui: o espaçamento fica dentro da área colapsável, então some junto quando fechada
