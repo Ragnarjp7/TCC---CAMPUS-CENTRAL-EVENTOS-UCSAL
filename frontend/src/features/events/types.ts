@@ -1,3 +1,5 @@
+import type { ReviewStatus } from "@/features/review/types";
+
 export type EventMode = "Presenciais" | "Online";
 
 export type EventMonth = "JAN" | "FEV" | "MAR" | "ABR" | "MAI" | "JUN" | "JUL" | "AGO" | "SET" | "OUT" | "NOV" | "DEZ";
@@ -61,8 +63,8 @@ export interface CampusEvent {
   status?: EventStatus;
 }
 
-/** Situação do evento (espelha backend: Evento.StatusEvento). */
-export type EventStatus = "AGUARDANDO_ANALISE" | "APROVADO" | "AJUSTES_SOLICITADOS" | "REJEITADO" | "CANCELADO" | "ENCERRADO";
+/** Situação do evento (espelha backend: Evento.StatusEvento): as da análise + as que só o evento tem. */
+export type EventStatus = ReviewStatus | "CANCELADO" | "ENCERRADO";
 
 /** Formato cru de GET /eventos/publicos e GET /eventos/{id} (DTOEventoResponse). */
 export interface EventoDTO {
@@ -216,9 +218,6 @@ export interface EventSubmission {
   proposal: string | null;
   submittedAt: string | null;
 }
-
-/** Decisões que o CAEX registra na análise (PUT /eventos/{id}/status). */
-export type ReviewDecision = "APROVADO" | "AJUSTES_SOLICITADOS" | "REJEITADO";
 
 /** Formato cru de GET /categorias. */
 export interface CategoriaDTO {

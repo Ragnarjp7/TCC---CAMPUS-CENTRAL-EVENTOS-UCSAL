@@ -4,7 +4,8 @@ import { pushNotification } from "@/features/notifications/localNotifications";
 import { ApiError } from "@/shared/api/errors";
 import { EVENT_CATEGORIES, EVENTS } from "../../data/mock";
 import { EventSchedule } from "../../dates";
-import type { CampusEvent, EventoRequestDTO, EventStatus, EventSubmission, ReviewDecision } from "../../types";
+import type { CampusEvent, EventoRequestDTO, EventStatus, EventSubmission } from "../../types";
+import type { ReviewDecision } from "@/features/review/types";
 import type { SubmissionsGateway } from "./SubmissionsGateway";
 import { delay } from "@/shared/api/mock";
 

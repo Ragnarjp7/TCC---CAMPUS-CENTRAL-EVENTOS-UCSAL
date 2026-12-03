@@ -1,6 +1,7 @@
 import { apiRequest } from "@/shared/api/client";
 import { toSubmission } from "../../mappers/eventoMapper";
-import type { EventoAnaliseDTO, EventoRequestDTO, EventStatus, EventSubmission, ReviewDecision } from "../../types";
+import type { EventoAnaliseDTO, EventoRequestDTO, EventStatus, EventSubmission } from "../../types";
+import type { ReviewDecision } from "@/features/review/types";
 import type { SubmissionsGateway } from "./SubmissionsGateway";
 
 /** Implementação HTTP. Com a API, quem avisa os envolvidos é o backend (NotificacaoService). */

@@ -1,19 +1,11 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { CircleAlert } from "lucide-react-native";
-import type { ReviewDecision } from "@/features/events/types";
 import { showDialog } from "@/shared/components/dialog";
 import { Button } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
-
-/** Mesmo limite de DTOStatusRequest.observacao no backend. */
-export const NOTE_MAX = 1000;
-
-export interface DecisionCopy {
-  title: string;
-  action: string;
-  confirm: string;
-}
+import { NOTE_MAX, noteProblem } from "../rules";
+import type { DecisionCopy, ReviewDecision } from "../types";
 
 interface DecisionPanelProps {
   testID: string;
@@ -33,16 +25,9 @@ export function DecisionPanel({ testID, copy, approveBlockedReason, pending, isP
   const [noteError, setNoteError] = useState<string | null>(null);
 
   const decide = (choice: ReviewDecision) => {
-    // Na aprovação o feedback é opcional; ajustes e rejeição continuam exigindo justificativa.
-    if (choice !== "APROVADO" && !note.trim()) {
-      setNoteError(
-        choice === "AJUSTES_SOLICITADOS"
-          ? "Descreva o que falta ajustar. Esse texto vai para o responsável."
-          : "Escreva a justificativa da rejeição. Ela será enviada ao responsável.",
-      );
-      return;
-    }
-    setNoteError(null);
+    const problem = noteProblem(choice, note);
+    setNoteError(problem);
+    if (problem) return;
     const c = copy[choice];
     showDialog(c.title, c.confirm, [
       { text: "Voltar", style: "cancel" },

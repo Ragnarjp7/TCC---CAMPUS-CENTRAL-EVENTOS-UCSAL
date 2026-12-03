@@ -1,8 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { can } from "@/features/auth/permissions";
-import type { ReviewDecision } from "@/features/events/types";
 import { notificationKeys } from "@/features/notifications/hooks/useNotifications";
+import { useDecisionMutation } from "@/features/review/hooks/useDecision";
+import { useInvalidate } from "@/shared/api/useInvalidate";
 import {
   createPost,
   decidePost,
@@ -24,14 +25,7 @@ export const postKeys = {
 };
 
 /** Envio e decisão mexem no feed, nas filas, em "Meus envios" e nas notificações. */
-const useInvalidatePosts = () => {
-  const queryClient = useQueryClient();
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: postKeys.all }),
-      queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
-    ]);
-};
+const useInvalidatePosts = () => useInvalidate(postKeys.all, notificationKeys.all);
 
 export function useFeedPosts(filters: FeedPostFilters, enabled = true) {
   return useQuery({ queryKey: postKeys.feed(filters), queryFn: () => fetchFeedPosts(filters), enabled, staleTime: 10_000 });
@@ -66,9 +60,5 @@ export function useSubmitPost(postId: number | null) {
 }
 
 export function usePostDecision(postId: number) {
-  const invalidate = useInvalidatePosts();
-  return useMutation({
-    mutationFn: ({ decision, note }: { decision: ReviewDecision; note: string }) => decidePost(postId, decision, note),
-    onSettled: () => void invalidate(),
-  });
+  return useDecisionMutation(({ decision, note }) => decidePost(postId, decision, note), useInvalidatePosts());
 }

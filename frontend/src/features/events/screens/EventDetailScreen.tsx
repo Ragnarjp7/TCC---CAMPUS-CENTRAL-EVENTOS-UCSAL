@@ -24,7 +24,7 @@ import { Button, ImgSlot } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps } from "@/navigation/types";
 import { DateBadge } from "../components/DateBadge";
-import { StatusBadge } from "../components/StatusBadge";
+import { StatusBadge } from "@/features/review/components/StatusBadge";
 import { EVENT_STATUS } from "../status";
 import { EventSchedule, LocalDateTime } from "../dates";
 import { useEnrollment } from "../hooks/useEnrollment";
@@ -144,7 +144,7 @@ const EnrollFooter = ({ event, onSignIn, onOpenReview }: EnrollFooterProps) => {
     return (
       <View testID="event-detail-not-approved" className="gap-2">
         <View className="flex-row items-center justify-center gap-2">
-          <StatusBadge testID="event-detail-status" status={event.status} />
+          <StatusBadge testID="event-detail-status" badge={EVENT_STATUS[event.status]} />
           <Text className="flex-shrink text-xs text-slate-500">{EVENT_STATUS[event.status].hint}</Text>
         </View>
         <Button

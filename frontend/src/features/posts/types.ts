@@ -1,10 +1,8 @@
 import type { PostCategory, PostVisibility } from "@/features/feed/types";
+import type { ReviewStatus } from "@/features/review/types";
 
-/**
- * Situação da publicação na análise da CAEX.
- * Mesmos valores do evento (EventStatus), para reaproveitar selos e a decisão da CAEX.
- */
-export type PostStatus = "AGUARDANDO_ANALISE" | "AJUSTES_SOLICITADOS" | "APROVADO" | "REJEITADO";
+/** Situação da publicação na análise da CAEX: o fluxo comum de análise (features/review). */
+export type PostStatus = ReviewStatus;
 
 /** O que o autor preenche no formulário "Publicação". */
 export interface PostDraft {

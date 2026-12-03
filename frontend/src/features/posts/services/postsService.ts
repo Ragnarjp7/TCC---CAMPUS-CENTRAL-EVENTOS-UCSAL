@@ -11,7 +11,7 @@
 import type { AuthUser } from "@/features/auth/types";
 import type { Post, PostCategory } from "@/features/feed/types";
 import { pushNotification } from "@/features/notifications/localNotifications";
-import type { ReviewDecision } from "@/features/events/types";
+import type { ReviewDecision } from "@/features/review/types";
 import { ApiError } from "@/shared/api/errors";
 import seed from "../data/posts.json";
 import type { PostDraft, PostSeedJSON, PostStatus, PostSubmission } from "../types";

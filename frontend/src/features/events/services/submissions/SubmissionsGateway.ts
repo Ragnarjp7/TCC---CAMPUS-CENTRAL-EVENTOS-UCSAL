@@ -1,5 +1,6 @@
 import type { AuthUser } from "@/features/auth/types";
-import type { EventoRequestDTO, EventStatus, EventSubmission, ReviewDecision } from "../../types";
+import type { EventoRequestDTO, EventStatus, EventSubmission } from "../../types";
+import type { ReviewDecision } from "@/features/review/types";
 
 /**
  * RF27/RF29 - Envio de eventos para a CAEX e análise pela CAEX.

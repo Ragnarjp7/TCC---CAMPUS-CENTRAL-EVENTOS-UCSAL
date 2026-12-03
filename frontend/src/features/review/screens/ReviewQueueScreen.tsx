@@ -13,7 +13,7 @@ import { SubmissionCard } from "@/features/events/components/SubmissionCard";
 import { useReviewQueue } from "@/features/events/hooks/useSubmissions";
 import { PostSubmissionCard } from "@/features/posts/components/PostSubmissionCard";
 import { usePostQueue } from "@/features/posts/hooks/usePosts";
-import type { PostStatus } from "@/features/posts/types";
+import type { ReviewStatus } from "../types";
 
 const KINDS: SegmentedItem<SubmissionKind>[] = [
   { value: "event", label: "Eventos", icon: CalendarDays },
@@ -23,7 +23,7 @@ const KINDS: SegmentedItem<SubmissionKind>[] = [
 const TABS = ["Pendentes", "Ajustes", "Aprovados", "Rejeitados"] as const;
 type Tab = (typeof TABS)[number];
 
-const TAB_STATUS: Record<Tab, PostStatus> = {
+const TAB_STATUS: Record<Tab, ReviewStatus> = {
   Pendentes: "AGUARDANDO_ANALISE",
   Ajustes: "AJUSTES_SOLICITADOS",
   Aprovados: "APROVADO",

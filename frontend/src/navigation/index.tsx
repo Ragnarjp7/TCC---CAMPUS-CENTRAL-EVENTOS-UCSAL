@@ -15,7 +15,7 @@ import CreateEventScreen from "@/features/events/screens/CreateEventScreen";
 import MyEventsScreen from "@/features/events/screens/MyEventsScreen";
 import ConfirmSubmissionScreen from "@/features/submissions/screens/ConfirmSubmissionScreen";
 import ReviewQueueScreen from "@/features/review/screens/ReviewQueueScreen";
-import ReviewEventScreen from "@/features/review/screens/ReviewEventScreen";
+import ReviewEventScreen from "@/features/events/screens/ReviewEventScreen";
 import ReviewPostScreen from "@/features/posts/screens/ReviewPostScreen";
 import NotificationsScreen from "@/features/notifications/screens/NotificationsScreen";
 import MenuScreen from "@/features/menu/screens/MenuScreen";

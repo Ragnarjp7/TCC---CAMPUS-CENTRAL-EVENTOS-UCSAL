@@ -4,7 +4,8 @@
  */
 import type { AuthUser } from "@/features/auth/types";
 import { isMockApi } from "@/shared/api/config";
-import type { EventoRequestDTO, EventStatus, EventSubmission, ReviewDecision } from "../types";
+import type { EventoRequestDTO, EventStatus, EventSubmission } from "../types";
+import type { ReviewDecision } from "@/features/review/types";
 import { ApiSubmissionsGateway } from "./submissions/ApiSubmissionsGateway";
 import { MockSubmissionsGateway } from "./submissions/MockSubmissionsGateway";
 import type { SubmissionsGateway } from "./submissions/SubmissionsGateway";
