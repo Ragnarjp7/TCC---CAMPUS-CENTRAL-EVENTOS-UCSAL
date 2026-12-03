@@ -12,10 +12,27 @@ export type PermissaoCargo =
   | "GERENCIAR_MEMBROS"
   | "GERENCIAR_CARGOS";
 
+/**
+ * Poderes de moderação (espelha backend: security/moderacao/Poder.java).
+ * Quem tem cada um, e até onde, é decidido só no backend (filhas de Moderacao).
+ */
+export type Poder =
+  | "GERIR_ALUNOS"
+  | "GERIR_ENTIDADES"
+  | "TRANSFERIR_LIDERANCA"
+  | "MODERAR_PUBLICACOES"
+  | "ANALISAR_EVENTOS"
+  | "SOLICITAR_AJUSTES_ENTIDADE"
+  | "GERIR_CATEGORIAS";
+
+/** Tipos de entidade estudantil (espelha backend: model/enums/TipoEntidade.java). */
+export type GroupType = "LIGA_ACADEMICA" | "ATLETICA" | "EMPRESA_JUNIOR" | "CENTRO_ACADEMICO" | "OUTRA";
+
 /** Vínculo ativo do usuário com uma entidade. Sem cargo = membro padrão. */
 export interface GroupMembership {
   groupId: number;
   groupName: string;
+  groupType: GroupType;
   roleId: number | null;
   roleName: string | null;
   permissions: PermissaoCargo[];
@@ -39,6 +56,8 @@ export interface AuthUser {
   /** Entidades estudantis (ligas, atléticas, EJs...) em que é membro ativo. */
   groups: GroupMembership[];
   courses: CourseTag[];
+  /** Poderes de moderação que exerce em algum alcance. */
+  poderes: Poder[];
 }
 
 export interface LoginResponse {
@@ -55,11 +74,13 @@ export interface MeResponseDTO {
   entidades?: {
     entidadeId: number;
     entidadeNome: string;
+    entidadeTipo: GroupType;
     cargoId: number | null;
     cargoNome: string | null;
     permissoes: PermissaoCargo[];
   }[];
   cursos?: { cursoId: number; cursoNome: string; vinculo: CourseLink }[];
+  poderes?: Poder[];
 }
 
 /** Formato cru de POST /auth/login (DTOLoginResponse). */

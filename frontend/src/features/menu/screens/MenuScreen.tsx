@@ -109,7 +109,7 @@ export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
 
   // RF27 (criar e acompanhar eventos) e RF29 (análise pela CAEX), conforme o perfil
   const eventItems: MenuItem[] = [
-    ...(can(user, "event:review")
+    ...(can(user, "event:review") || can(user, "post:review")
       ? [{ key: "review", label: "Análise da CAEX", icon: ClipboardCheck, onPress: () => navigation.navigate("ReviewQueue") }]
       : []),
     ...(can(user, "event:create") || can(user, "post:create")

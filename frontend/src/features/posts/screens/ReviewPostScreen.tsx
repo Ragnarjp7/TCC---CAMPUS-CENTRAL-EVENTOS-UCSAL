@@ -75,7 +75,7 @@ const Row = ({ Icon, label, value }: { Icon: LucideIcon; label: string; value: s
  */
 export default function ReviewPostScreen({ navigation, route }: RootScreenProps<"ReviewPost">) {
   const { postId } = route.params;
-  const canReview = useCan("event:review");
+  const canReview = useCan("post:review");
   const query = usePost(postId);
   const decision = usePostDecision(postId);
 

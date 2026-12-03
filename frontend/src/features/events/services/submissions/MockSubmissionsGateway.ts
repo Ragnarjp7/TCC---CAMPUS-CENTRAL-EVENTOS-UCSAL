@@ -1,6 +1,6 @@
-import { isInstitutionalManager } from "@/features/auth/permissions";
+import { can } from "@/features/auth/permissions";
 import type { AuthUser } from "@/features/auth/types";
-import { pushNotification, REVIEWERS } from "@/features/notifications/localNotifications";
+import { pushNotification } from "@/features/notifications/localNotifications";
 import { ApiError } from "@/shared/api/errors";
 import { EVENT_CATEGORIES, EVENTS } from "../../data/mock";
 import { EventSchedule } from "../../dates";
@@ -107,7 +107,8 @@ export class MockSubmissionsGateway implements SubmissionsGateway {
 
   async create(body: EventoRequestDTO, author: AuthUser): Promise<EventSubmission> {
     await delay(500);
-    const direct = isInstitutionalManager(author);
+    // quem analisa eventos cadastra já aprovado (EventoService.criar)
+    const direct = can(author, "event:review");
     const created: EventSubmission = {
       ...this.fromRequest(body, this.nextId++),
       status: direct ? "APROVADO" : "AGUARDANDO_ANALISE",
@@ -168,7 +169,7 @@ export class MockSubmissionsGateway implements SubmissionsGateway {
 
   private notifyReviewers(s: EventSubmission, resubmitted: boolean) {
     pushNotification({
-      destinatarioPapeis: REVIEWERS,
+      destinatarioPoder: "ANALISAR_EVENTOS",
       tipo: "ANALISE_EVENTO",
       eventoId: s.id,
       mensagem: resubmitted

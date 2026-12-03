@@ -60,7 +60,7 @@ export function useSubmitPost(postId: number | null) {
   const invalidate = useInvalidatePosts();
   return useMutation({
     mutationFn: (draft: PostDraft) =>
-      postId != null ? resubmitPost(postId, draft) : createPost(draft, user!, { autoApprove: can(user, "event:review") }),
+      postId != null ? resubmitPost(postId, draft) : createPost(draft, user!, { autoApprove: can(user, "post:review") }),
     onSuccess: () => void invalidate(),
   });
 }

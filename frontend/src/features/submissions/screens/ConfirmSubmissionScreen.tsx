@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import { Calendar, Check, CircleCheckBig, Clock, Eye, MapPin, MonitorPlay, Tag, Users, UserRound } from "lucide-react-native";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { can, isInstitutionalManager } from "@/features/auth/permissions";
+import { can } from "@/features/auth/permissions";
 import { EventSchedule } from "@/features/events/dates";
 import { useEventCategories } from "@/features/events/hooks/useEventCategories";
 import { useSubmitEvent } from "@/features/events/hooks/useSubmissions";
@@ -48,8 +48,8 @@ function EventConfirm({ navigation, body, eventId }: { navigation: Navigation; b
   const exit = useExitAfterSubmit(navigation, done, "event");
 
   const resubmit = eventId != null;
-  // CAEX e administração cadastram eventos já aprovados (EventoService.criar)
-  const direct = isInstitutionalManager(user) && !resubmit;
+  // quem analisa eventos cadastra já aprovado (EventoService.criar)
+  const direct = can(user, "event:review") && !resubmit;
   const schedule = EventSchedule.fromFields(body).describe();
   const proposal = parseStoredProposal(body.proposta);
   const sections = proposal ? describeProposal(proposal) : [];
@@ -125,8 +125,8 @@ function PostConfirm({ navigation, draft, postId }: { navigation: Navigation; dr
   const exit = useExitAfterSubmit(navigation, done, "post");
 
   const resubmit = postId != null;
-  // CAEX e administração publicam direto
-  const direct = can(user, "event:review") && !resubmit;
+  // quem analisa publicações publica direto
+  const direct = can(user, "post:review") && !resubmit;
 
   const confirm = () =>
     mutation.mutate(draft, {

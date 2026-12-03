@@ -10,7 +10,7 @@
  */
 import type { AuthUser } from "@/features/auth/types";
 import type { Post, PostCategory } from "@/features/feed/types";
-import { pushNotification, REVIEWERS } from "@/features/notifications/localNotifications";
+import { pushNotification } from "@/features/notifications/localNotifications";
 import type { ReviewDecision } from "@/features/events/types";
 import { ApiError } from "@/shared/api/errors";
 import seed from "../data/posts.json";
@@ -207,7 +207,7 @@ export async function decidePost(id: number, decision: ReviewDecision, note: str
 
 function notifyReviewers(p: PostSubmission, resubmitted: boolean) {
   pushNotification({
-    destinatarioPapeis: REVIEWERS,
+    destinatarioPoder: "ANALISAR_EVENTOS",
     tipo: "PUBLICACAO",
     publicacaoId: p.id,
     mensagem: resubmitted

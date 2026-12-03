@@ -42,8 +42,8 @@ export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
   const { user } = useAuth();
   const groups = groupsWith(user, "PUBLICAR");
   // professor, coordenador, CAEX e administração publicam sem entidade
-  const requiresGroup = !isInstitutional(user) && !can(user, "event:review") && editing === null;
-  const autoApprove = can(user, "event:review");
+  const requiresGroup = !isInstitutional(user) && editing === null;
+  const autoApprove = can(user, "post:review");
 
   const [draft, setDraft] = useState<PostDraft>(() => {
     if (editing) return draftFromPost(editing);
