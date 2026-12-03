@@ -2,8 +2,7 @@ import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
 import { CERTIFICATES } from "../data/mock";
 import type { Certificate, CertificadoDTO } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 /** Origem dos certificados do usuário logado (API real ou mock). */
 export interface CertificatesGateway {

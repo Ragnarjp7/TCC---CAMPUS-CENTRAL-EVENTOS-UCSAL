@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import { Calendar, Check, CircleCheckBig, Clock, Eye, MapPin, MonitorPlay, Tag, Users, UserRound } from "lucide-react-native";
@@ -20,6 +20,7 @@ import { getErrorMessage } from "@/shared/api/errors";
 import { ScreenHeader } from "@/shared/components/ScreenHeader";
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps, SubmissionKind } from "@/navigation/types";
+import { showDialog } from "@/shared/components/dialog";
 
 type Props = RootScreenProps<"ConfirmSubmission">;
 type Navigation = Props["navigation"];
@@ -58,7 +59,7 @@ function EventConfirm({ navigation, body, eventId }: { navigation: Navigation; b
   const confirm = () =>
     mutation.mutate(body, {
       onSuccess: () => setDone(true),
-      onError: (error) => Alert.alert(resubmit ? "Não foi possível reenviar" : "Não foi possível enviar", getErrorMessage(error)),
+      onError: (error) => showDialog(resubmit ? "Não foi possível reenviar" : "Não foi possível enviar", getErrorMessage(error)),
     });
 
   if (done) {
@@ -130,7 +131,7 @@ function PostConfirm({ navigation, draft, postId }: { navigation: Navigation; dr
   const confirm = () =>
     mutation.mutate(draft, {
       onSuccess: () => setDone(true),
-      onError: (error) => Alert.alert("Não foi possível enviar", getErrorMessage(error)),
+      onError: (error) => showDialog("Não foi possível enviar", getErrorMessage(error)),
     });
 
   if (done) {

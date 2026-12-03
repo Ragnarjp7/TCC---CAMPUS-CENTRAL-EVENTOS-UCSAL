@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { CircleAlert } from "lucide-react-native";
 import type { ReviewDecision } from "@/features/events/types";
+import { showDialog } from "@/shared/components/dialog";
 import { Button } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
 
@@ -43,12 +44,7 @@ export function DecisionPanel({ testID, copy, approveBlockedReason, pending, isP
     }
     setNoteError(null);
     const c = copy[choice];
-    // Alert.alert com botões não faz nada no react-native-web
-    if (Platform.OS === "web") {
-      if (window.confirm(`${c.title}\n\n${c.confirm}`)) onDecide(choice, note);
-      return;
-    }
-    Alert.alert(c.title, c.confirm, [
+    showDialog(c.title, c.confirm, [
       { text: "Voltar", style: "cancel" },
       { text: c.action, style: choice === "REJEITADO" ? "destructive" : "default", onPress: () => onDecide(choice, note) },
     ]);

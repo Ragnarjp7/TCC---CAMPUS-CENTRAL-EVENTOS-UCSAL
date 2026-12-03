@@ -8,8 +8,7 @@ import { toPost } from "@/features/posts/mappers/publicacaoMapper";
 import type { PublicacaoDTO } from "@/features/posts/types";
 import { ENROLLMENTS, MEMBERS } from "../data/mock";
 import type { Enrollment, GroupMember, InscricaoDTO, MembroEntidadeDTO } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 /** Quantas publicações a aba "Posts" do perfil mostra. */
 const PROFILE_POSTS_LIMIT = 50;

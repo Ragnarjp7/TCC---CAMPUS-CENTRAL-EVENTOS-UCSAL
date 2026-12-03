@@ -1,25 +1,6 @@
-import { useCallback } from "react";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { getErrorMessage } from "@/shared/api/errors";
-import { resolveViewState } from "@/shared/state/viewState";
+import { useQuery } from "@tanstack/react-query";
+import { useListState } from "@/shared/hooks/useListState";
 import { fetchGroupMembers, fetchGroupPosts, fetchMyEnrollments } from "../services/profileService";
-
-/** Formato comum das três abas: dados + estado da tela + ações. */
-function useListState<T>(query: UseQueryResult<T[]>) {
-  const items = query.data ?? [];
-  const { refetch } = query;
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
-  return {
-    items,
-    viewState: resolveViewState(query, items.length === 0),
-    errorMessage: query.isError ? getErrorMessage(query.error) : undefined,
-    retry,
-    isRefetching: query.isRefetching,
-  };
-}
 
 export function useGroupPosts(groupIds: number[], enabled: boolean) {
   return useListState(

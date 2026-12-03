@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Alert, Image, Pressable, Text, TextInput, View } from "react-native";
+import { Image, Pressable, Text, TextInput, View } from "react-native";
 import type { TextInputProps } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { Check, ImagePlus, RefreshCw, Trash2 } from "lucide-react-native";
 import { colors } from "../theme/colors";
+import { showDialog } from "@/shared/components/dialog";
 
 /** Campos dos formulários de envio (proposta de evento e publicação). */
 
@@ -128,7 +129,7 @@ export function ImagePickerField({ label, required, error, testID, value, onChan
   const pick = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert("Sem acesso às fotos", "Permita o acesso à galeria nas configurações do aparelho para escolher uma imagem.");
+      showDialog("Sem acesso às fotos", "Permita o acesso à galeria nas configurações do aparelho para escolher uma imagem.");
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({

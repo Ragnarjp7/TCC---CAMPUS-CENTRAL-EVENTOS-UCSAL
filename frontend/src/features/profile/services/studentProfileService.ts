@@ -3,8 +3,7 @@ import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
 import type { AuthUser } from "@/features/auth/types";
 import type { AlunoDTO, PickedPhoto, ProfileUpdate, StudentProfile } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 export const toStudentProfile = (dto: AlunoDTO): StudentProfile => ({
   id: dto.id,

@@ -1,11 +1,10 @@
 import type { AuthUser } from "@/features/auth/types";
 import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
+import { delay } from "@/shared/api/mock";
 import { NOTIFICATIONS } from "../data/mock";
 import { isLocalNotification, localNotificationsFor, markLocalAsRead } from "../localNotifications";
 import type { AppNotification } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Notificações do backend (ou do mock) somadas às geradas no app para este usuário. */
 export async function fetchNotifications(user: AuthUser): Promise<AppNotification[]> {

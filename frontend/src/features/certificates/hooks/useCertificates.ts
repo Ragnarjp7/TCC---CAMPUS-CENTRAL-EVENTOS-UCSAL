@@ -1,7 +1,5 @@
-import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getErrorMessage } from "@/shared/api/errors";
-import { resolveViewState } from "@/shared/state/viewState";
+import { useListState } from "@/shared/hooks/useListState";
 import { fetchCertificates } from "../services/certificatesService";
 import type { Certificate } from "../types";
 
@@ -16,18 +14,6 @@ export function useCertificates(enabled: boolean) {
     enabled,
   });
 
-  const certificates = query.data ?? [];
-  const { refetch } = query;
-
-  const retry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
-
-  return {
-    certificates,
-    viewState: resolveViewState(query, certificates.length === 0),
-    errorMessage: query.isError ? getErrorMessage(query.error) : undefined,
-    retry,
-    isRefetching: query.isRefetching,
-  };
+  const { items, ...state } = useListState(query);
+  return { certificates: items, ...state };
 }

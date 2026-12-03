@@ -15,8 +15,7 @@ import type { ReviewDecision } from "@/features/events/types";
 import { ApiError } from "@/shared/api/errors";
 import seed from "../data/posts.json";
 import type { PostDraft, PostSeedJSON, PostStatus, PostSubmission } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

@@ -1,13 +1,12 @@
 import { apiRequest } from "@/shared/api/client";
 import { isMockApi, PAGE_SIZE } from "@/shared/api/config";
 import { ApiError } from "@/shared/api/errors";
+import { delay } from "@/shared/api/mock";
 import { paginate } from "@/shared/api/types";
 import type { Page } from "@/shared/api/types";
 import { EVENT_CATEGORIES, EVENTS } from "../data/mock";
 import { toCampusEvent } from "../mappers/eventoMapper";
 import type { CampusEvent, CategoriaDTO, EventCategory, EventFilters, EventMode, EventoDTO } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Valor enviado em `modalidade`; o backend compara sem diferenciar maiúsculas. */
 const MODE_PARAM: Record<EventMode, string> = { Presenciais: "presencial", Online: "online" };

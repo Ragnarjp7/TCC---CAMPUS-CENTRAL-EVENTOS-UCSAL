@@ -6,8 +6,7 @@ import { EVENT_CATEGORIES, EVENTS } from "../../data/mock";
 import { EventSchedule } from "../../dates";
 import type { CampusEvent, EventoRequestDTO, EventStatus, EventSubmission, ReviewDecision } from "../../types";
 import type { SubmissionsGateway } from "./SubmissionsGateway";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 const clone = (s: EventSubmission): EventSubmission => ({ ...s, responsible: { ...s.responsible } });
 

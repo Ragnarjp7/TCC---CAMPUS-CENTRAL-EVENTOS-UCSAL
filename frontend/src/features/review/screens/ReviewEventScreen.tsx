@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import {
@@ -28,6 +28,7 @@ import { EVENT_STATUS } from "@/features/events/status";
 import type { EventSubmission, ReviewDecision } from "@/features/events/types";
 import { DecisionPanel } from "../components/DecisionPanel";
 import type { DecisionCopy } from "../components/DecisionPanel";
+import { showDialog } from "@/shared/components/dialog";
 
 const DECISION_COPY: Record<ReviewDecision, DecisionCopy & { done: string }> = {
   APROVADO: {
@@ -130,11 +131,11 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
             navigation.goBack();
             return;
           }
-          Alert.alert("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]);
+          showDialog("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]);
         },
         onError: (error) => {
           if (Platform.OS === "web") window.alert(`Não foi possível registrar a decisão\n\n${getErrorMessage(error)}`);
-          else Alert.alert("Não foi possível registrar a decisão", getErrorMessage(error));
+          else showDialog("Não foi possível registrar a decisão", getErrorMessage(error));
         },
       },
     );

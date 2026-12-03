@@ -1,6 +1,6 @@
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Eye, MessageSquareText, Newspaper, UserRound, Users } from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
@@ -20,6 +20,7 @@ import { VISIBILIDADE_LABEL } from "../draft";
 import { usePost, usePostDecision } from "../hooks/usePosts";
 import { toFeedPost } from "../services/postsService";
 import type { PostStatus } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 const DECISION_COPY: Record<ReviewDecision, DecisionCopy & { done: string }> = {
   APROVADO: {
@@ -106,8 +107,8 @@ export default function ReviewPostScreen({ navigation, route }: RootScreenProps<
       { decision: choice, note },
       {
         onSuccess: () =>
-          Alert.alert("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]),
-        onError: (error) => Alert.alert("Não foi possível registrar a decisão", getErrorMessage(error)),
+          showDialog("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]),
+        onError: (error) => showDialog("Não foi possível registrar a decisão", getErrorMessage(error)),
       },
     );
 

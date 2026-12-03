@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MessageSquareWarning } from "lucide-react-native";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -19,6 +19,7 @@ import {
   validatePostDraft,
 } from "../draft";
 import type { PostDraft, PostSubmission } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 const VISIBILITY_OPTIONS: { value: PostVisibility; label: string }[] = [
   { value: "public", label: VISIBILIDADE_LABEL.public },
@@ -64,7 +65,7 @@ export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
     const found = validatePostDraft(draft, { requiresGroup });
     const count = Object.keys(found).length;
     if (count > 0) {
-      Alert.alert("Revise a publicação", count === 1 ? "Há 1 campo pendente." : `Há ${count} campos pendentes.`);
+      showDialog("Revise a publicação", count === 1 ? "Há 1 campo pendente." : `Há ${count} campos pendentes.`);
       return;
     }
     navigation.navigate("ConfirmSubmission", { kind: "post", draft, postId: editing?.id });
@@ -73,7 +74,7 @@ export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
   const confirmLeave = () => {
     const touched = editing !== null || draft.titulo.trim() !== "" || draft.conteudo.trim() !== "" || draft.imagem !== null;
     if (!touched) return navigation.goBack();
-    Alert.alert(editing ? "Descartar alterações?" : "Descartar publicação?", "O texto escrito será perdido.", [
+    showDialog(editing ? "Descartar alterações?" : "Descartar publicação?", "O texto escrito será perdido.", [
       { text: "Continuar editando", style: "cancel" },
       { text: "Descartar", style: "destructive", onPress: () => navigation.goBack() },
     ]);

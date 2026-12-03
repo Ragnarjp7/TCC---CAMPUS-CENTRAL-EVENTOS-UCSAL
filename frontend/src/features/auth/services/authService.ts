@@ -2,9 +2,8 @@ import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
 import { ApiError } from "@/shared/api/errors";
 import { tokenStorage } from "@/shared/storage/tokenStorage";
+import { delay } from "@/shared/api/mock";
 import type { AuthUser, GroupMembership, LoginResponse, LoginResponseDTO, MeResponseDTO, Papel } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function toAuthUser(dto: MeResponseDTO): AuthUser {
   return {

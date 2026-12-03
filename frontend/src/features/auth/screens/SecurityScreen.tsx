@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation } from "@tanstack/react-query";
 import { Eye, EyeOff, ShieldCheck } from "lucide-react-native";
@@ -11,6 +11,7 @@ import type { RootScreenProps } from "@/navigation/types";
 import { PASSWORD_MAX, PASSWORD_MIN, validatePasswordForm } from "../password";
 import type { PasswordForm } from "../password";
 import { changePassword } from "../services/authService";
+import { showDialog } from "@/shared/components/dialog";
 
 interface PasswordFieldProps {
   testID: string;
@@ -78,7 +79,7 @@ export default function SecurityScreen({ navigation }: RootScreenProps<"Security
     if (Object.keys(validatePasswordForm(form)).length > 0) return;
     mutation.mutate(undefined, {
       onSuccess: () => {
-        Alert.alert("Senha alterada", "Use a nova senha no próximo acesso.");
+        showDialog("Senha alterada", "Use a nova senha no próximo acesso.");
         navigation.goBack();
       },
     });

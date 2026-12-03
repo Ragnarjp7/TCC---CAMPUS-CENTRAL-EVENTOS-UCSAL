@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import type { ComponentRef, ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CalendarPlus, Check, MessageSquareWarning, Newspaper } from "lucide-react-native";
 import { colors } from "@/shared/theme/colors";
@@ -40,6 +40,7 @@ import type { EventProposal, ProposalErrors, ProposalField, YesNo } from "../pro
 import { useEventCategories } from "../hooks/useEventCategories";
 import { useSubmission } from "../hooks/useSubmissions";
 import type { EventSubmission } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 // ---------- Seções (usadas para rolar até o primeiro erro) ----------
 
@@ -325,7 +326,7 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
       const firstSection = SECTION_ORDER.find((s) => fields.some((f) => sectionOf(f) === s));
       const y = firstSection ? sectionY.current[firstSection] : undefined;
       if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
-      Alert.alert(
+      showDialog(
         "Revise a proposta",
         fields.length === 1 ? "Há 1 campo pendente ou inválido." : `Há ${fields.length} campos pendentes ou inválidos.`,
       );
@@ -338,7 +339,7 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   const confirmLeave = () => {
     const touched = editing !== null || form.titulo.trim() !== "" || form.apresentacao.trim() !== "" || form.cpf !== "";
     if (!touched) return navigation.goBack();
-    Alert.alert(editing ? "Descartar alterações?" : "Descartar proposta?", "Os dados preenchidos serão perdidos.", [
+    showDialog(editing ? "Descartar alterações?" : "Descartar proposta?", "Os dados preenchidos serão perdidos.", [
       { text: "Continuar editando", style: "cancel" },
       { text: "Descartar", style: "destructive", onPress: () => navigation.goBack() },
     ]);

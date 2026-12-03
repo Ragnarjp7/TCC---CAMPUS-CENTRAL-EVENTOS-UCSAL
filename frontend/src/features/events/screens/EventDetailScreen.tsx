@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -30,6 +30,7 @@ import { EventSchedule, LocalDateTime } from "../dates";
 import { useEnrollment } from "../hooks/useEnrollment";
 import { useEvent } from "../hooks/useEvent";
 import type { CampusEvent, EventMonth } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 const MONTH_NAMES: Record<EventMonth, string> = {
   JAN: "janeiro",
@@ -133,7 +134,7 @@ const EnrollFooter = ({ event, onSignIn, onOpenReview }: EnrollFooterProps) => {
   const enrollment = useEnrollment(event.id);
 
   const confirmCancel = () =>
-    Alert.alert("Cancelar inscrição", `Deseja cancelar sua inscrição em "${event.title}"?`, [
+    showDialog("Cancelar inscrição", `Deseja cancelar sua inscrição em "${event.title}"?`, [
       { text: "Voltar", style: "cancel" },
       { text: "Cancelar inscrição", style: "destructive", onPress: enrollment.cancel },
     ]);

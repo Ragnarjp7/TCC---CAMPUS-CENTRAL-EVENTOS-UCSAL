@@ -1,7 +1,7 @@
-import { Alert } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getErrorMessage } from "@/shared/api/errors";
+import { showDialog } from "@/shared/components/dialog";
 import { cancelEnrollment, enrollInEvent } from "../services/eventsService";
 import type { CampusEvent } from "../types";
 import { eventDetailKey } from "./useEvent";
@@ -33,7 +33,7 @@ export function useEnrollment(eventId: number) {
       void queryClient.invalidateQueries({ queryKey: ["profile", "enrollments"] });
     },
     onError: (error, action) => {
-      Alert.alert(
+      showDialog(
         action === "enroll" ? "Não foi possível se inscrever" : "Não foi possível cancelar a inscrição",
         getErrorMessage(error),
       );

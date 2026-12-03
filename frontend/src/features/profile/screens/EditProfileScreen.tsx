@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as ImagePicker from "expo-image-picker";
 import { Camera } from "lucide-react-native";
@@ -16,6 +16,7 @@ import { Avatar } from "../components/Avatar";
 import { useStudentProfile, useUpdateProfile, useUploadPhoto } from "../hooks/useStudentProfile";
 import { DESCRICAO_MAX, NOME_MAX, SITUACAO_LABEL, photoFileName, validatePhoto, validateProfileForm } from "../rules";
 import type { PickedPhoto, ProfileUpdate, StudentProfile } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 type Navigation = RootScreenProps<"EditProfile">["navigation"];
 
@@ -25,7 +26,7 @@ const guessMimeType = (uri: string) => (/\.png($|\?)/i.test(uri) ? "image/png" :
 async function pickSquarePhoto(): Promise<PickedPhoto | null> {
   const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert("Sem acesso às fotos", "Permita o acesso à galeria nas configurações do aparelho para escolher uma foto.");
+    showDialog("Sem acesso às fotos", "Permita o acesso à galeria nas configurações do aparelho para escolher uma foto.");
     return null;
   }
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -59,12 +60,12 @@ function PhotoSection({ profile }: { profile: StudentProfile }) {
     if (!photo) return;
     const problem = validatePhoto(photo);
     if (problem) {
-      Alert.alert("Foto não enviada", problem);
+      showDialog("Foto não enviada", problem);
       return;
     }
     setPending(photo.uri);
     upload.mutate(photo, {
-      onError: (error) => Alert.alert("Não foi possível trocar a foto", getErrorMessage(error)),
+      onError: (error) => showDialog("Não foi possível trocar a foto", getErrorMessage(error)),
       onSettled: () => setPending(null),
     });
   };
@@ -130,13 +131,13 @@ function EditProfileForm({ profile, navigation }: { profile: StudentProfile; nav
     if (!dirty) return navigation.goBack();
     update.mutate(changes, {
       onSuccess: () => navigation.goBack(),
-      onError: (error) => Alert.alert("Não foi possível salvar", getErrorMessage(error)),
+      onError: (error) => showDialog("Não foi possível salvar", getErrorMessage(error)),
     });
   };
 
   const confirmLeave = () => {
     if (!dirty) return navigation.goBack();
-    Alert.alert("Descartar alterações?", "As mudanças no nome e na descrição serão perdidas.", [
+    showDialog("Descartar alterações?", "As mudanças no nome e na descrição serão perdidas.", [
       { text: "Continuar editando", style: "cancel" },
       { text: "Descartar", style: "destructive", onPress: () => navigation.goBack() },
     ]);
