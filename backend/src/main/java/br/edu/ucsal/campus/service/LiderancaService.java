@@ -2,7 +2,6 @@ package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOEntidadeEstudantilResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Cargo;
 import br.edu.ucsal.campus.model.EntidadeEstudantil;
 import br.edu.ucsal.campus.model.MembroEntidade;
@@ -49,8 +48,7 @@ public class LiderancaService {
             Long novoLiderMembroId,
             UsuarioAutenticado usuario) {
 
-        EntidadeEstudantil entidade = entidadeRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeRepository.buscar(entidadeId);
 
         moderacoes.de(usuario).exigir(Poder.TRANSFERIR_LIDERANCA, entidade,
                 "Você não pode transferir a liderança desta entidade");

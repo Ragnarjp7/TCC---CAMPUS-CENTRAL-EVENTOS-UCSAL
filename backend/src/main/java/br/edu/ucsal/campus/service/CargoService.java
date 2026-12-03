@@ -66,8 +66,7 @@ public class CargoService {
         MembroEntidade gestor = exigirGestorDeCargos(entidadeId, usuario);
         validarRequest(request);
 
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
 
         String nome = request.nome().trim();
         Set<Permissao> permissoes = permissoesDe(request);

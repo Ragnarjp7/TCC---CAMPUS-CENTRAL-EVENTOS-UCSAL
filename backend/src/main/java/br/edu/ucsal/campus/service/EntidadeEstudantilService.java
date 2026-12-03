@@ -3,7 +3,6 @@ package br.edu.ucsal.campus.service;
 import br.edu.ucsal.campus.dto.DTOEntidadeEstudantilRequest;
 import br.edu.ucsal.campus.dto.DTOEntidadeEstudantilResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.Cargo;
 import br.edu.ucsal.campus.model.Curso;
@@ -81,8 +80,7 @@ public class EntidadeEstudantilService {
 
         validarPedido(request);
 
-        Curso curso = cursoRepository.findById(request.cursoId())
-                .orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+        Curso curso = cursoRepository.buscar(request.cursoId());
 
         moderacoes.de(usuario).exigir(Poder.GERIR_ENTIDADES, curso, SEM_PERMISSAO);
 
@@ -247,8 +245,7 @@ public class EntidadeEstudantilService {
 
     /** Busca a entidade exigindo que o usuário possa geri-la. */
     private EntidadeEstudantil buscarModeravel(Long id, UsuarioAutenticado usuario) {
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(id);
 
         moderacoes.de(usuario).exigir(Poder.GERIR_ENTIDADES, entidade, SEM_PERMISSAO);
         return entidade;

@@ -87,7 +87,7 @@ class CargoServiceTest {
             lenient().when(cargoRepository.findById(c.getId())).thenReturn(Optional.of(c));
         }
 
-        lenient().when(entidadeEstudantilRepository.findById(ENTIDADE)).thenReturn(Optional.of(entidade));
+        lenient().when(entidadeEstudantilRepository.buscar(ENTIDADE)).thenReturn(entidade);
         lenient().when(cargoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         lenient().when(membroEntidadeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }

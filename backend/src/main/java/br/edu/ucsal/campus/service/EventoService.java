@@ -4,7 +4,6 @@ import br.edu.ucsal.campus.dto.DTOEventoRequest;
 import br.edu.ucsal.campus.dto.DTOStatusRequest;
 import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Categoria;
 import br.edu.ucsal.campus.model.Evento;
 import br.edu.ucsal.campus.model.EntidadeEstudantil;
@@ -101,9 +100,7 @@ public class EventoService {
     public DTOEventoResponse buscarPorId(Long id, UsuarioAutenticado usuario) {
 
         Evento evento = eventoRepository.findDetalhadoById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         validarAcesso(evento, usuario);
 
@@ -116,7 +113,7 @@ public class EventoService {
             return;
         }
         if (usuario == null) {
-            throw new EventoNaoEncontradoException("Evento não encontrado");
+            throw new EventoNaoEncontradoException();
         }
         throw new AccessDeniedException("Você não tem permissão para visualizar este evento");
     }
@@ -232,14 +229,12 @@ public class EventoService {
                     "Os dados do evento são obrigatórios");
         }
 
-        Usuario autor = usuarioRepository.findById(usuario.id())
-                .orElseThrow(() -> new AccessDeniedException("Usuário não encontrado"));
+        Usuario autor = usuarioRepository.buscar(usuario.id());
 
         EntidadeEstudantil entidade = null;
 
         if (request.entidadeId() != null) {
-            entidade = entidadeEstudantilRepository.findById(request.entidadeId())
-                    .orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+            entidade = entidadeEstudantilRepository.buscar(request.entidadeId());
 
             if (!entidade.isAprovada()) {
                 throw new ConflitoException(
@@ -292,9 +287,7 @@ public class EventoService {
             throw new IllegalArgumentException("A categoria é obrigatória");
         }
 
-        Categoria categoria = categoriaRepository.findById(request.categoriaId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Categoria não encontrada"));
+        Categoria categoria = categoriaRepository.buscar(request.categoriaId());
 
         Evento dadosRecebidos = request.toEvento();
         copiarDados(evento, dadosRecebidos);
@@ -371,9 +364,7 @@ public class EventoService {
         UsuarioAutenticado.exigir(usuario);
 
         Evento evento = eventoRepository.findParaAnaliseById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         if (!autorizacaoEvento.podeVerProposta(evento, usuario)) {
             throw new AccessDeniedException(
@@ -400,8 +391,7 @@ public class EventoService {
         }
 
         Evento evento = eventoRepository.findParaAnaliseById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException("Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         if (!autorizacaoEvento.podeEditar(evento, usuario)) {
             throw new AccessDeniedException(
@@ -476,10 +466,7 @@ public class EventoService {
                     "O status é obrigatório");
         }
 
-        Evento evento = eventoRepository.findById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+        Evento evento = eventoRepository.buscar(id);
 
         Evento.StatusEvento novoStatus = request.status();
         Evento.StatusEvento statusAtual = evento.getStatus();

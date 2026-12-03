@@ -64,9 +64,7 @@ public class InscricaoService {
         // Bloqueia o evento durante a operação para controlar
         // inscrições simultâneas e evitar ultrapassar a capacidade.
         Evento evento = eventoRepository.findByIdParaInscricao(eventoId)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() ->
@@ -171,8 +169,7 @@ public class InscricaoService {
             Long eventoId,
             UsuarioAutenticado usuario) {
 
-        Evento evento = eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new EventoNaoEncontradoException("Evento não encontrado"));
+        Evento evento = eventoRepository.buscar(eventoId);
 
         autorizacaoEvento.exigirOperacao(
                 evento,

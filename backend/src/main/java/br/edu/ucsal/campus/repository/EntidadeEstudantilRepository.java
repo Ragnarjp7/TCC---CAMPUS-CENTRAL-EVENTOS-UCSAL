@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.repository;
 
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.EntidadeEstudantil;
 import br.edu.ucsal.campus.model.enums.StatusEntidade;
 
@@ -13,6 +14,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface EntidadeEstudantilRepository extends JpaRepository<EntidadeEstudantil, Long> {
+
+    /** Busca pelo id ou responde 404: a mensagem é a mesma em todos os serviços. */
+    default EntidadeEstudantil buscar(Long id) {
+        return findById(id).orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+    }
 
     boolean existsByNomeIgnoreCase(String nome);
 

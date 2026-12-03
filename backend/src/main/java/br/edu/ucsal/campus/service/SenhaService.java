@@ -1,7 +1,6 @@
 package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOAlterarSenhaRequest;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.repository.UsuarioRepository;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
@@ -36,8 +35,7 @@ public class SenhaService {
 
         UsuarioAutenticado.exigir(usuario);
 
-        Usuario conta = usuarioRepository.findById(usuario.id())
-                .orElseThrow(() -> new NaoEncontradoException("Usuário não encontrado"));
+        Usuario conta = usuarioRepository.buscar(usuario.id());
 
         if (conta.getSenhaHash() == null || !passwordEncoder.matches(pedido.senhaAtual(), conta.getSenhaHash())) {
             throw new IllegalArgumentException("A senha atual está incorreta");

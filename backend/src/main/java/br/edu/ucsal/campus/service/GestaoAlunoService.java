@@ -85,8 +85,7 @@ public class GestaoAlunoService {
 
         validarCampos(pedido);
 
-        Curso curso = cursoRepository.findById(pedido.cursoId())
-                .orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+        Curso curso = cursoRepository.buscar(pedido.cursoId());
 
         moderacoes.de(usuario).exigir(Poder.GERIR_ALUNOS, curso, FORA_DO_ALCANCE);
 

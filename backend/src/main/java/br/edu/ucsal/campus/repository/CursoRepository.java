@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.repository;
 
+import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Curso;
 
 import org.springframework.data.domain.Sort;
@@ -11,6 +12,11 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface CursoRepository extends JpaRepository<Curso, Long> {
+
+    /** Busca pelo id ou responde 404. */
+    default Curso buscar(Long id) {
+        return findById(id).orElseThrow(() -> new NaoEncontradoException("Curso não encontrado"));
+    }
 
     /** Cursos coordenados pelo usuário (um professor pode coordenar mais de um). */
     List<Curso> findByCoordenadorUsuarioId(Long usuarioId);

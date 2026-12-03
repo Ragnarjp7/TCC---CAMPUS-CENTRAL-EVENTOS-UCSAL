@@ -67,8 +67,7 @@ public class MembroEntidadeService {
 
         validarSituacaoAcademica(aluno);
 
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException("Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
 
         if (!entidade.isAprovada()) {
             throw new ConflitoException(

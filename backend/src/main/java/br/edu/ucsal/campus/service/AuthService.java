@@ -10,7 +10,6 @@ import br.edu.ucsal.campus.repository.MembroEntidadeRepository;
 import br.edu.ucsal.campus.repository.UsuarioRepository;
 import br.edu.ucsal.campus.security.JwtService;
 import br.edu.ucsal.campus.exception.CredenciaisInvalidasException;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -65,9 +64,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public DTOMeResponse buscarUsuario(Long id) {
 
-        Usuario usuario = usuarioRepository.findById(id)
-                .orElseThrow(() ->
-                        new NaoEncontradoException("Usuário não encontrado"));
+        Usuario usuario = usuarioRepository.buscar(id);
 
         return montarPerfil(usuario);
     }

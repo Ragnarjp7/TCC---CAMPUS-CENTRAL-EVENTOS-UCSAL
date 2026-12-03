@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.repository;
 
+import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
 import br.edu.ucsal.campus.model.Evento;
 import jakarta.persistence.LockModeType;
 
@@ -16,6 +17,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface EventoRepository extends JpaRepository<Evento, Long> {
+
+    /** Busca pelo id ou responde 404. */
+    default Evento buscar(Long id) {
+        return findById(id).orElseThrow(EventoNaoEncontradoException::new);
+    }
 
     // Detalhe do evento com categoria e entidade já carregadas
     @EntityGraph(attributePaths = {"categoria", "entidade"})

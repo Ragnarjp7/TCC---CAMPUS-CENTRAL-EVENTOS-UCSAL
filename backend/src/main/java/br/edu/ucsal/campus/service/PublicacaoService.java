@@ -88,7 +88,7 @@ public class PublicacaoService {
         UsuarioAutenticado.exigir(usuario);
         validarConteudo(request);
 
-        Usuario autor = buscarUsuario(usuario.id());
+        Usuario autor = usuarioRepository.buscar(usuario.id());
         TipoAutorPublicacao tipoAutor = identificarTipoAutor(usuario);
 
         Publicacao publicacao = new Publicacao();
@@ -326,9 +326,7 @@ public class PublicacaoService {
                     "Informe a entidade responsável pela publicação");
         }
 
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException(
-                        "Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
 
         if (!entidade.isAprovada()) {
             throw new ConflitoException(
@@ -470,12 +468,6 @@ public class PublicacaoService {
             throw new IllegalArgumentException(
                     "O título não pode ultrapassar 200 caracteres");
         }
-    }
-
-    private Usuario buscarUsuario(Long usuarioId) {
-        return usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Usuário não encontrado"));
     }
 
     private Publicacao buscarPublicacao(Long id) {
