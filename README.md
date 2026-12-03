@@ -165,4 +165,4 @@ Respostas de erro: 400 dado inválido, 401 sem login, 403 sem permissão, 404 in
 
 ## Verificações
 
-Para executar os testes do backend, use `.\mvnw.cmd test` dentro de `backend/`. Para verificar os tipos do frontend, use `npm run typecheck` dentro de `frontend/`.
+Para executar os testes do backend, use `.\mvnw.cmd test` dentro de `backend/` (o `contextLoads` precisa do PostgreSQL rodando). No frontend, dentro de `frontend/`: `npm run typecheck` verifica os tipos e `npm test` roda os testes das regras (`*.test.ts`, com o `node --test`, sem dependências extras).
