@@ -33,6 +33,21 @@ public record PerfilModeracao(List<Moderacao> moderacoes) {
         return alguma(m -> m.pode(poder, entidade));
     }
 
+    /**
+     * Tem o poder em algum alcance (instituição, cursos ou entidades). Serve para liberar a rota;
+     * o alvo específico continua sendo conferido no serviço com {@code pode(poder, alvo)}.
+     */
+    public boolean exerce(Poder poder) {
+        return alguma(m -> m.poderes().contains(poder));
+    }
+
+    /** Todos os poderes que o usuário exerce em algum alcance (para o app decidir o que mostrar). */
+    public Set<Poder> poderes() {
+        return moderacoes.stream()
+                .flatMap(m -> m.poderes().stream())
+                .collect(Collectors.toUnmodifiableSet());
+    }
+
     /** União dos cursos sob o poder, somando todas as moderações do usuário. */
     public Set<Long> cursosSob(Poder poder) {
         return moderacoes.stream()

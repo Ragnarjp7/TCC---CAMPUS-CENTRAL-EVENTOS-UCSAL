@@ -1,6 +1,8 @@
 
 package br.edu.ucsal.campus.service;
 
+import br.edu.ucsal.campus.security.moderacao.Moderacoes;
+import br.edu.ucsal.campus.security.UsuarioAutenticado;
 import br.edu.ucsal.campus.dto.DTOLoginRequest;
 import br.edu.ucsal.campus.dto.DTOLoginResponse;
 import br.edu.ucsal.campus.dto.DTOMeResponse;
@@ -23,19 +25,22 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TagsDeCurso tagsDeCurso;
+    private final Moderacoes moderacoes;
 
     public AuthService(
             UsuarioRepository usuarioRepository,
             MembroEntidadeRepository membroEntidadeRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            TagsDeCurso tagsDeCurso) {
+            TagsDeCurso tagsDeCurso,
+            Moderacoes moderacoes) {
 
         this.usuarioRepository = usuarioRepository;
         this.membroEntidadeRepository = membroEntidadeRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.tagsDeCurso = tagsDeCurso;
+        this.moderacoes = moderacoes;
     }
 
     @Transactional(readOnly = true)
@@ -69,12 +74,13 @@ public class AuthService {
         return montarPerfil(usuario);
     }
 
-    // Papéis globais + vínculos ativos em entidades (cargo e permissões) + tags de curso
+    // Papéis globais + vínculos ativos em entidades (cargo e permissões) + tags de curso + poderes de moderação
     private DTOMeResponse montarPerfil(Usuario usuario) {
         return DTOMeResponse.de(
                 usuario,
                 membroEntidadeRepository.buscarVinculosDoUsuario(
                         usuario.getId(), StatusMembro.ATIVO),
-                tagsDeCurso.doUsuario(usuario.getId()));
+                tagsDeCurso.doUsuario(usuario.getId()),
+                moderacoes.de(UsuarioAutenticado.de(usuario)).poderes());
     }
 }

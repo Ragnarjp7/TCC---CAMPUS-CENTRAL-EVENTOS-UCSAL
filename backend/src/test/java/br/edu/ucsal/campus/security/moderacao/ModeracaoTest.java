@@ -106,6 +106,45 @@ class ModeracaoTest {
         assertThat(perfil.pode(Poder.GERIR_ALUNOS, direito)).isFalse();
     }
 
+    // Regras que antes eram "CAEX ou ADMIN" espalhadas: agora são poderes só da moderação institucional
+    @Test
+    void ajustesDeEntidadeECategoriasSaoPoderesInstitucionais() {
+        Coordenador coordenador = new Coordenador(List.of(software.getId()));
+        LiderancaEstudantil lideranca = new LiderancaEstudantil(List.of(ligaDeSoftware.getId()));
+
+        for (Poder poder : List.of(Poder.SOLICITAR_AJUSTES_ENTIDADE, Poder.GERIR_CATEGORIAS)) {
+            assertThat(new Caex().pode(poder)).isTrue();
+            assertThat(new Admin().pode(poder)).isTrue();
+            assertThat(coordenador.pode(poder, ligaDeSoftware)).isFalse();
+            assertThat(lideranca.pode(poder, ligaDeSoftware)).isFalse();
+        }
+    }
+
+    @Test
+    void exerceOPoderEmQualquerAlcance() {
+        PerfilModeracao coordenacao = new PerfilModeracao(List.of(new Coordenador(List.of(software.getId()))));
+        PerfilModeracao lideranca = new PerfilModeracao(List.of(new LiderancaEstudantil(List.of(ligaDeSoftware.getId()))));
+
+        // o coordenador não alcança a instituição, mas exerce o poder nos seus cursos: a rota libera
+        assertThat(coordenacao.pode(Poder.GERIR_ALUNOS)).isFalse();
+        assertThat(coordenacao.exerce(Poder.GERIR_ALUNOS)).isTrue();
+        assertThat(coordenacao.exerce(Poder.ANALISAR_EVENTOS)).isFalse();
+        assertThat(lideranca.exerce(Poder.TRANSFERIR_LIDERANCA)).isTrue();
+        assertThat(lideranca.exerce(Poder.GERIR_ENTIDADES)).isFalse();
+    }
+
+    @Test
+    void poderesSomamTodasAsModeracoes() {
+        PerfilModeracao perfil = new PerfilModeracao(List.of(
+                new Coordenador(List.of(software.getId())),
+                new LiderancaEstudantil(List.of(ligaDeSoftware.getId()))));
+
+        assertThat(perfil.poderes()).containsExactlyInAnyOrder(
+                Poder.GERIR_ALUNOS, Poder.GERIR_ENTIDADES, Poder.TRANSFERIR_LIDERANCA, Poder.MODERAR_PUBLICACOES);
+        assertThat(new PerfilModeracao(List.of(new Caex())).poderes()).containsExactlyInAnyOrder(Poder.values());
+        assertThat(new PerfilModeracao(List.of()).poderes()).isEmpty();
+    }
+
     @Test
     void perfilSemModeracaoNegaTudoComAMensagemInformada() {
         PerfilModeracao semModeracao = new PerfilModeracao(List.of());

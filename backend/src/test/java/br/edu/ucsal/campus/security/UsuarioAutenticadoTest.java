@@ -11,14 +11,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UsuarioAutenticadoTest {
 
-    @Test
-    void caexEAdminSaoGestaoInstitucional() {
-        assertThat(logado(1L, Papel.CAEX).isGestaoInstitucional()).isTrue();
-        assertThat(logado(1L, Papel.ADMIN).isGestaoInstitucional()).isTrue();
-        assertThat(logado(1L, Papel.COORDENADOR).isGestaoInstitucional()).isFalse();
-        assertThat(logado(1L, Papel.ALUNO).isGestaoInstitucional()).isFalse();
-    }
-
     // RF27: sem entidade, cadastram evento professor, coordenador, CAEX e ADMIN (nunca aluno)
     @Test
     void institucionaisPodemCriarEventoSemEntidade() {

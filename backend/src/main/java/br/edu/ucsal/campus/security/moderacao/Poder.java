@@ -16,5 +16,11 @@ public enum Poder {
     MODERAR_PUBLICACOES,
 
     /** Decidir sobre propostas de eventos e operar qualquer evento; o que cria já nasce aprovado. */
-    ANALISAR_EVENTOS
+    ANALISAR_EVENTOS,
+
+    /** RF46 - Pedir ajustes às entidades, acompanhar as respostas e concluir as solicitações. */
+    SOLICITAR_AJUSTES_ENTIDADE,
+
+    /** Cadastrar categorias de evento. */
+    GERIR_CATEGORIAS
 }

@@ -124,7 +124,7 @@ npx expo start -c
 
 ## Regras de permissão
 
-O filtro (`SecurityConfig`) barra por papel global; as regras que dependem do recurso ficam em `security/AutorizacaoEntidade`, `security/AutorizacaoEvento` e na hierarquia de moderação (`security/moderacao`), usadas pelos serviços.
+O filtro (`SecurityConfig`) barra o grosso: por papel global o que é do perfil (ex.: só aluno se inscreve) e por poder de moderação o que é moderação (`poder.exige(Poder.X)`). As regras que dependem do recurso ficam em `security/AutorizacaoEntidade`, `security/AutorizacaoEvento` e na hierarquia de moderação (`security/moderacao`), usadas pelos serviços.
 
 ### Moderação
 
@@ -136,7 +136,7 @@ O filtro (`SecurityConfig`) barra por papel global; as regras que dependem do re
 | `Coordenador` | Gerir alunos, gerir entidades, transferir liderança, moderar publicações | Só os cursos que coordena (um ou vários) |
 | `LiderancaEstudantil` | Transferir liderança | Só as entidades que preside |
 
-Para um novo perfil, crie uma filha de `Moderacao` e a sua `FonteModeracao` (um `@Component` que diz quem exerce essa moderação). Para um novo poder, acrescente-o em `Poder` e nas filhas que o têm. Os serviços perguntam pelo poder (`moderacoes.de(usuario).pode(Poder.X, curso)`), nunca pelo papel; `pode(Poder.X)` sem alvo vale só para quem alcança a instituição inteira.
+Para um novo perfil, crie uma filha de `Moderacao` e a sua `FonteModeracao` (um `@Component` que diz quem exerce essa moderação). Para um novo poder, acrescente-o em `Poder` e nas filhas que o têm. Os serviços perguntam pelo poder (`moderacoes.de(usuario).pode(Poder.X, curso)`), nunca pelo papel; `pode(Poder.X)` sem alvo vale só para quem alcança a instituição inteira. As rotas também (`RotaPorPoder`), e o `GET /auth/me` devolve os `poderes` do usuário: o app decide o que mostrar a partir deles, sem repetir as regras. Assim, dar um poder a um perfil é mudar só a filha de `Moderacao`.
 
 Em nome de quem uma publicação sai é decidido por `TipoAutorPublicacao`: a ordem das constantes é a prioridade (CAEX/Admin, coordenação, professor, entidade).
 
@@ -151,6 +151,7 @@ Em nome de quem uma publicação sai é decidido por `TipoAutorPublicacao`: a or
 | Criar evento sem entidade | Professor, coordenador, CAEX e ADMIN |
 | Criar evento por uma entidade | Presidência da entidade, professor orientador, CAEX e ADMIN |
 | Aprovar/pedir ajustes/rejeitar evento | CAEX e ADMIN (eventos criados por eles já nascem aprovados) |
+| Pedir ajustes a entidades e concluí-los (RF46); cadastrar categorias | CAEX e ADMIN |
 | Editar, excluir e consultar administrativamente publicações de terceiros | Admin e CAEX (todas); coordenador (as específicas dos cursos que coordena; na consulta, também as gerais) |
 | Direcionar publicação a um curso específico em nome da coordenação | Só para cursos que o coordenador coordena |
 | Ver inscritos, gerar QR Code, emitir certificados | CAEX, ADMIN, quem criou o evento, o orientador ou membro com `VER_INSCRITOS` / `REGISTRAR_PRESENCA` / `EMITIR_CERTIFICADO` |

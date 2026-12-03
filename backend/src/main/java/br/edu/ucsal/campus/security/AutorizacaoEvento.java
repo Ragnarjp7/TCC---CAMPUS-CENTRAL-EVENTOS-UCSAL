@@ -37,7 +37,7 @@ public class AutorizacaoEvento {
 
     public void exigirAnalise(UsuarioAutenticado usuario) {
         moderacoes.de(usuario).exigir(Poder.ANALISAR_EVENTOS,
-                "Somente CAEX ou ADMIN podem atualizar o status do evento");
+                "Você não tem permissão para analisar eventos");
     }
 
     /** RF27 - Sem entidade, cadastram eventos professores, coordenadores, CAEX e ADMIN. */

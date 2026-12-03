@@ -1,5 +1,7 @@
 package br.edu.ucsal.campus.service;
 
+import br.edu.ucsal.campus.security.moderacao.Poder;
+import br.edu.ucsal.campus.security.moderacao.Moderacoes;
 import br.edu.ucsal.campus.dto.DTOSolicitacaoAjusteEntidadeRequest;
 import br.edu.ucsal.campus.dto.DTOSolicitacaoAjusteEntidadeResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
@@ -23,31 +25,36 @@ import java.util.List;
 @Service
 public class SolicitacaoAjusteEntidadeService {
 
+    private static final String NEGACAO = "Você não tem permissão para gerir os ajustes desta entidade";
+
     private final SolicitacaoAjusteEntidadeRepository solicitacaoRepository;
     private final EntidadeEstudantilRepository entidadeEstudantilRepository;
     private final UsuarioRepository usuarioRepository;
     private final AuditoriaService auditoriaService;
+    private final Moderacoes moderacoes;
 
     public SolicitacaoAjusteEntidadeService(
             SolicitacaoAjusteEntidadeRepository solicitacaoRepository,
             EntidadeEstudantilRepository entidadeEstudantilRepository,
             UsuarioRepository usuarioRepository,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            Moderacoes moderacoes) {
 
         this.solicitacaoRepository = solicitacaoRepository;
         this.entidadeEstudantilRepository = entidadeEstudantilRepository;
         this.usuarioRepository = usuarioRepository;
         this.auditoriaService = auditoriaService;
+        this.moderacoes = moderacoes;
     }
 
-    // RF46 - CAEX ou ADMIN solicita ajustes em uma entidade
+    // RF46 - Quem tem o poder SOLICITAR_AJUSTES_ENTIDADE sobre a entidade pede ajustes
     @Transactional
     public DTOSolicitacaoAjusteEntidadeResponse solicitarAjustes(
             Long entidadeId,
             DTOSolicitacaoAjusteEntidadeRequest request,
             UsuarioAutenticado usuario) {
 
-        validarPermissaoAdministrativa(usuario);
+        UsuarioAutenticado.exigir(usuario);
 
         if (entidadeId == null || request == null
                 || request.descricaoAjustes() == null
@@ -64,9 +71,8 @@ public class SolicitacaoAjusteEntidadeService {
                     "A descrição dos ajustes não pode ultrapassar 10.000 caracteres");
         }
 
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException(
-                        "Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
+        exigirPoderSobre(entidade, usuario);
 
         // Impede mais de uma solicitação não concluída
         // para a mesma entidade.
@@ -80,7 +86,7 @@ public class SolicitacaoAjusteEntidadeService {
                     "Esta entidade já possui uma solicitação de ajustes em andamento");
         }
 
-        Usuario solicitante = buscarUsuario(usuario);
+        Usuario solicitante = usuarioRepository.buscar(usuario.id());
 
         SolicitacaoAjusteEntidade solicitacao =
                 new SolicitacaoAjusteEntidade();
@@ -114,10 +120,7 @@ public class SolicitacaoAjusteEntidadeService {
             String resposta,
             UsuarioAutenticado usuario) {
 
-        if (usuario == null) {
-            throw new AccessDeniedException(
-                    "Usuário não autenticado");
-        }
+        UsuarioAutenticado.exigir(usuario);
 
         if (resposta == null || resposta.isBlank()) {
             throw new IllegalArgumentException(
@@ -146,7 +149,7 @@ public class SolicitacaoAjusteEntidadeService {
                     "Esta solicitação não está aguardando resposta");
         }
 
-        Usuario responsavel = buscarUsuario(usuario);
+        Usuario responsavel = usuarioRepository.buscar(usuario.id());
 
         StatusAjusteEntidade statusAnterior = solicitacao.getStatus();
 
@@ -172,16 +175,17 @@ public class SolicitacaoAjusteEntidadeService {
         return DTOSolicitacaoAjusteEntidadeResponse.fromEntity(salva);
     }
 
-    // RF46 - CAEX ou ADMIN conclui a análise da resposta
+    // RF46 - Quem pediu os ajustes (o mesmo poder) conclui a análise da resposta
     @Transactional
     public DTOSolicitacaoAjusteEntidadeResponse concluirAjustes(
             Long solicitacaoId,
             UsuarioAutenticado usuario) {
 
-        validarPermissaoAdministrativa(usuario);
+        UsuarioAutenticado.exigir(usuario);
 
         SolicitacaoAjusteEntidade solicitacao =
                 buscarSolicitacao(solicitacaoId);
+        exigirPoderSobre(solicitacao.getEntidade(), usuario);
 
         if (solicitacao.getStatus() != StatusAjusteEntidade.RESPONDIDA) {
             throw new ConflitoException(
@@ -218,11 +222,10 @@ public class SolicitacaoAjusteEntidadeService {
 
         UsuarioAutenticado.exigir(usuario);
 
-        EntidadeEstudantil entidade = entidadeEstudantilRepository.findById(entidadeId)
-                .orElseThrow(() -> new NaoEncontradoException(
-                        "Entidade estudantil não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
 
-        if (!usuario.isGestaoInstitucional() && !entidade.isAlunoResponsavel(usuario.id())) {
+        boolean acompanha = moderacoes.de(usuario).pode(Poder.SOLICITAR_AJUSTES_ENTIDADE, entidade);
+        if (!acompanha && !entidade.isAlunoResponsavel(usuario.id())) {
             throw new AccessDeniedException(
                     "Você não tem permissão para consultar os ajustes desta entidade");
         }
@@ -234,12 +237,12 @@ public class SolicitacaoAjusteEntidadeService {
                 .toList();
     }
 
-    // Consulta solicitações que aguardam análise do CAEX
+    // Consulta, na instituição inteira, as solicitações que aguardam análise
     @Transactional(readOnly = true)
     public List<DTOSolicitacaoAjusteEntidadeResponse> listarAguardandoAnalise(
             UsuarioAutenticado usuario) {
 
-        validarPermissaoAdministrativa(usuario);
+        moderacoes.de(usuario).exigir(Poder.SOLICITAR_AJUSTES_ENTIDADE, NEGACAO);
 
         return solicitacaoRepository
                 .findByStatusOrderByDataSolicitacaoAsc(
@@ -262,21 +265,7 @@ public class SolicitacaoAjusteEntidadeService {
                         "Solicitação de ajuste não encontrada"));
     }
 
-    private Usuario buscarUsuario(UsuarioAutenticado usuario) {
-
-        return usuarioRepository.findById(usuario.id())
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Usuário não encontrado"));
-    }
-
-    private void validarPermissaoAdministrativa(
-            UsuarioAutenticado usuario) {
-
-        UsuarioAutenticado.exigir(usuario);
-
-        if (!usuario.isGestaoInstitucional()) {
-            throw new AccessDeniedException(
-                    "Apenas usuários do CAEX ou administradores podem executar esta operação");
-        }
+    private void exigirPoderSobre(EntidadeEstudantil entidade, UsuarioAutenticado usuario) {
+        moderacoes.de(usuario).exigir(Poder.SOLICITAR_AJUSTES_ENTIDADE, entidade, NEGACAO);
     }
 }
