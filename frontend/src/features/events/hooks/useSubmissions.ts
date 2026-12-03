@@ -10,12 +10,7 @@ import {
   resubmitEvent,
 } from "../services/submissionsService";
 import type { EventoRequestDTO, EventStatus, ReviewDecision } from "../types";
-
-export const submissionKeys = {
-  mine: (userId: number | null) => ["events", "mine", userId] as const,
-  review: (status: EventStatus) => ["events", "review", status] as const,
-  detail: (id: number) => ["events", "submission", id] as const,
-};
+import { eventKeys } from "../queryKeys";
 
 /**
  * Mudanças de situação afetam o feed, o detalhe, a fila da CAEX e "Meus envios" (tudo sob ["events"])
@@ -25,7 +20,7 @@ const useInvalidateEvents = () => {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["events"] }),
+      queryClient.invalidateQueries({ queryKey: eventKeys.all }),
       queryClient.invalidateQueries({ queryKey: notificationKeys.all }),
     ]);
 };
@@ -34,7 +29,7 @@ const useInvalidateEvents = () => {
 export function useMyEvents() {
   const { user } = useAuth();
   return useQuery({
-    queryKey: submissionKeys.mine(user?.id ?? null),
+    queryKey: eventKeys.mine(user?.id ?? null),
     queryFn: () => fetchMyEvents(user!),
     enabled: user !== null,
     staleTime: 15_000,
@@ -44,7 +39,7 @@ export function useMyEvents() {
 /** RF29 - Fila de análise da CAEX por situação. */
 export function useReviewQueue(status: EventStatus) {
   return useQuery({
-    queryKey: submissionKeys.review(status),
+    queryKey: eventKeys.review(status),
     queryFn: () => fetchReviewQueue(status),
     staleTime: 15_000,
   });
@@ -53,7 +48,7 @@ export function useReviewQueue(status: EventStatus) {
 /** Evento com a proposta completa (análise ou edição). */
 export function useSubmission(id: number | null) {
   return useQuery({
-    queryKey: submissionKeys.detail(id ?? -1),
+    queryKey: eventKeys.submission(id ?? -1),
     queryFn: () => fetchSubmission(id as number),
     enabled: id != null,
     staleTime: 0,

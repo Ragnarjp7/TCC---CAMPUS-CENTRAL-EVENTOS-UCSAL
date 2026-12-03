@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getErrorMessage } from "@/shared/api/errors";
 import { resolveViewState } from "@/shared/state/viewState";
+import { eventKeys } from "../queryKeys";
 import { fetchEvents } from "../services/eventsService";
 import type { EventFilters } from "../types";
 
@@ -10,7 +11,7 @@ export function useEventsFeed(filters: EventFilters) {
   const { user, isRestoring } = useAuth();
   const query = useInfiniteQuery({
     // o usuário entra na chave porque a resposta muda com o login (campo "inscrito")
-    queryKey: ["events", "feed", filters, user?.id ?? null],
+    queryKey: eventKeys.feed(filters, user?.id ?? null),
     queryFn: ({ pageParam }) => fetchEvents({ page: pageParam, ...filters }),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.last ? undefined : last.number + 1),
