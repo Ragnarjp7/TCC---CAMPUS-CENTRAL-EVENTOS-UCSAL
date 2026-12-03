@@ -49,7 +49,7 @@ export const PostSubmissionCard = ({ post: p, variant, actionLabel, onPress }: P
           <View className="flex-row items-center gap-1.5">
             <UserRound size={14} color={colors.brand} />
             <Text numberOfLines={1} className="flex-1 text-xs font-medium text-slate-600">
-              {[p.author.name, p.leagueName].filter(Boolean).join(" · ")}
+              {[p.author.name, p.groupName].filter(Boolean).join(" · ")}
             </Text>
           </View>
         )}

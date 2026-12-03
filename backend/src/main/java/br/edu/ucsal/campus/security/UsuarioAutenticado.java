@@ -18,10 +18,10 @@ public record UsuarioAutenticado(
         Set<Papel> papeis
 ) {
 
-    // Papéis que administram a plataforma (análise de eventos, ligas, alunos)
+    // Papéis que administram a plataforma (análise de eventos, entidades, alunos)
     private static final Set<Papel> GESTAO_INSTITUCIONAL = Set.of(Papel.CAEX, Papel.ADMIN);
 
-    // Papéis que respondem pela instituição e podem cadastrar eventos sem liga
+    // Papéis que respondem pela instituição e podem cadastrar eventos sem entidade
     private static final Set<Papel> INSTITUCIONAIS =
             Set.of(Papel.PROFESSOR, Papel.COORDENADOR, Papel.CAEX, Papel.ADMIN);
 

@@ -14,8 +14,8 @@ public record DTOPublicacaoResponse(
         PublicoPublicacao publico,
         Long autorId,
         String autorNome,
-        Long ligaId,
-        String ligaNome,
+        Long entidadeId,
+        String entidadeNome,
         Long cursoDestinoId,
         String cursoDestinoNome,
         LocalDateTime dataCriacao,
@@ -32,11 +32,11 @@ public record DTOPublicacaoResponse(
                 publicacao.getPublico(),
                 publicacao.getAutor().getId(),
                 publicacao.getAutor().getNome(),
-                publicacao.getLigaAutora() != null
-                        ? publicacao.getLigaAutora().getId()
+                publicacao.getEntidadeAutora() != null
+                        ? publicacao.getEntidadeAutora().getId()
                         : null,
-                publicacao.getLigaAutora() != null
-                        ? publicacao.getLigaAutora().getNome()
+                publicacao.getEntidadeAutora() != null
+                        ? publicacao.getEntidadeAutora().getNome()
                         : null,
                 publicacao.getCursoDestino() != null
                         ? publicacao.getCursoDestino().getId()

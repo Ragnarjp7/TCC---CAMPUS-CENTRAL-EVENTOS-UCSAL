@@ -15,9 +15,9 @@ export interface PostDraft {
   visibilidade: PostVisibility;
   /** Imagem de capa (URI local até o backend aceitar upload). */
   imagem: string | null;
-  /** Liga em nome da qual o estudante publica (obrigatória para estudantes). */
-  ligaId: number | null;
-  ligaNome: string | null;
+  /** Entidade em nome da qual o estudante publica (obrigatória para estudantes). */
+  entidadeId: number | null;
+  entidadeNome: string | null;
 }
 
 export type PostDraftErrors = Partial<Record<keyof PostDraft, string>>;
@@ -30,8 +30,8 @@ export interface PostSubmission {
   category: PostCategory;
   visibility: PostVisibility;
   imageUrl: string | null;
-  leagueId: number | null;
-  leagueName: string | null;
+  groupId: number | null;
+  groupName: string | null;
   author: { name: string; email: string };
   status: PostStatus;
   /** Feedback da CAEX (o que falta, motivo da rejeição ou observação da aprovação). */
@@ -41,6 +41,28 @@ export interface PostSubmission {
   publishedAt: string | null;
 }
 
+/** Espelham backend: model.enums.TipoAutorPublicacao e PublicoPublicacao. */
+export type TipoAutorPublicacaoDTO = "PROFESSOR" | "ENTIDADE" | "CAEX" | "COORDENADOR";
+export type PublicoPublicacaoDTO = "GERAL" | "CURSO_ESPECIFICO";
+
+/** Formato cru de GET /publicacoes/* (DTOPublicacaoResponse). */
+export interface PublicacaoDTO {
+  id: number;
+  titulo: string;
+  conteudo: string;
+  tipoAutor: TipoAutorPublicacaoDTO;
+  publico: PublicoPublicacaoDTO;
+  autorId: number;
+  autorNome: string;
+  entidadeId: number | null;
+  entidadeNome: string | null;
+  cursoDestinoId: number | null;
+  cursoDestinoNome: string | null;
+  /** LocalDateTime: "2026-11-28T14:05:00". */
+  dataCriacao: string;
+  dataAtualizacao: string | null;
+}
+
 /** Formato do arquivo data/posts.json (como um futuro DTO do backend). */
 export interface PostSeedJSON {
   id: number;
@@ -48,8 +70,8 @@ export interface PostSeedJSON {
   conteudo: string;
   categoria: PostCategory;
   visibilidade: PostVisibility;
-  ligaId: number | null;
-  ligaNome: string | null;
+  entidadeId: number | null;
+  entidadeNome: string | null;
   autorNome: string;
   autorEmail: string;
   status: PostStatus;

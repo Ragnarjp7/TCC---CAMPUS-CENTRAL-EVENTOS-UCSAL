@@ -70,16 +70,20 @@ export interface EventoDTO {
   titulo: string;
   descricao: string;
   local: string;
+  /** LocalDate: "2026-12-10". */
   dataInicio: string;
   dataFim: string;
+  /** LocalTime: "19:00:00"; null em eventos antigos. */
+  horaInicio: string | null;
+  horaFim: string | null;
   modalidade: string;
   status: EventStatus;
   capacidade: number | null;
   inscritos: number;
   categoriaId: number | null;
   categoriaNome: string | null;
-  ligaId: number | null;
-  ligaNome: string | null;
+  entidadeId: number | null;
+  entidadeNome: string | null;
   inscrito: boolean | null;
 }
 
@@ -94,13 +98,15 @@ export interface EventoAnaliseDTO {
   local: string;
   dataInicio: string;
   dataFim: string;
+  horaInicio: string | null;
+  horaFim: string | null;
   modalidade: string;
   status: EventStatus;
   capacidade: number | null;
   categoriaId: number | null;
   categoriaNome: string | null;
-  ligaId: number | null;
-  ligaNome: string | null;
+  entidadeId: number | null;
+  entidadeNome: string | null;
   responsavelId: number | null;
   responsavelNome: string | null;
   responsavelEmail: string | null;
@@ -111,18 +117,80 @@ export interface EventoAnaliseDTO {
   enviadoEm: string | null;
 }
 
-/** Corpo de POST /eventos e PUT /eventos/{id} (DTOEventoRequest). */
+// ---------- Enums do formulário CAEX (espelham backend: Evento.*) ----------
+
+export type AreaTematicaDTO =
+  | "COMUNICACAO_CULTURA"
+  | "EDUCACAO"
+  | "DIREITOS_HUMANOS_JUSTICA"
+  | "MEIO_AMBIENTE"
+  | "SAUDE"
+  | "TECNOLOGIA_PRODUCAO";
+export type AbrangenciaDTO = "LOCAL" | "REGIONAL" | "NACIONAL" | "INTERNACIONAL";
+export type TipoExtensaoDTO = "INICIACAO" | "ATUALIZACAO" | "FORMACAO_TREINAMENTO_QUALIFICACAO" | "APERFEICOAMENTO";
+export type TipoLocalDTO = "CAMPUS_PITUACU" | "ONLINE" | "OUTRO";
+export type EspacoRealizacaoDTO = "SALA_AULA" | "LABORATORIO" | "AUDITORIO" | "OUTRO";
+export type FaixaVagasDTO = "ATE_15" | "ATE_30" | "ATE_50" | "ATE_80" | "ATE_160" | "ACIMA_DE_180";
+export type RecursoAudiovisualDTO = "PROJETOR" | "COMPUTADOR" | "CAIXA_DE_SOM" | "MICROFONE" | "OUTRO";
+export type TipoInvestimentoDTO = "GRATUITO" | "PAGO";
+
+/**
+ * Corpo de POST /eventos e PUT /eventos/{id} (DTOEventoRequest).
+ * Os campos do formulário CAEX vão como colunas próprias; `proposta` guarda o formulário
+ * inteiro em JSON só para reabri-lo quando o CAEX pede ajustes.
+ */
 export interface EventoRequestDTO {
+  entidadeId: number | null;
+  categoriaId: number;
+  proposta: string;
+
+  // Dados básicos
   titulo: string;
   descricao: string;
   local: string;
+  /** LocalDate: "2026-12-10". */
   dataInicio: string;
   dataFim: string;
+  /** LocalTime: "19:00:00". */
+  horaInicio: string;
+  horaFim: string;
   modalidade: string;
   capacidade: number | null;
-  categoriaId: number;
-  ligaId: number | null;
-  proposta: string;
+
+  // Proponente
+  proponenteNome: string;
+  proponenteCpf: string;
+  proponenteEmail: string;
+  proponenteTelefone: string;
+  proponenteLattes: string | null;
+  proponenteMiniCurriculo: string;
+
+  // Formulário CAEX
+  caracterizacaoAtividade: string;
+  areaTematica: AreaTematicaDTO | null;
+  abrangencia: AbrangenciaDTO | null;
+  tipoExtensao: TipoExtensaoDTO | null;
+  apresentacao: string;
+  publicarNoCampus: boolean;
+  objetivoGeral: string;
+  objetivosEspecificos: string;
+  publicoAlvo: string;
+  tipoLocal: TipoLocalDTO | null;
+  localDetalhe: string | null;
+  espacoRealizacao: EspacoRealizacaoDTO | null;
+  especificacaoEspaco: string;
+  faixaVagas: FaixaVagasDTO | null;
+  recursos: RecursoAudiovisualDTO[];
+  recursosOutro: string | null;
+  diasHorarios: string;
+  programacao: string;
+  emiteCertificado: boolean;
+  tipoInvestimento: TipoInvestimentoDTO | null;
+  /** Em reais; null para eventos gratuitos. */
+  valor: number | null;
+  linkPecasPublicitarias: string | null;
+  observacoes: string | null;
+  autorizacaoLgpd: boolean;
 }
 
 /** Evento submetido ao CAEX, como as telas de acompanhamento e análise usam (RF27/RF29). */
@@ -139,8 +207,8 @@ export interface EventSubmission {
   capacity: number | null;
   categoryId: number | null;
   categoryName: string | null;
-  leagueId: number | null;
-  leagueName: string | null;
+  groupId: number | null;
+  groupName: string | null;
   responsible: { id: number | null; name: string; email: string | null };
   /** Justificativa da última decisão do CAEX. */
   caexNote: string | null;

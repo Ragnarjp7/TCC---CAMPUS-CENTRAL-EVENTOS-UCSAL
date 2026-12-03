@@ -1,11 +1,11 @@
 /**
  * Modelo, opções e validação do formulário "Proposta de evento" (CAEX/UCSal).
  *
- * RF27: os campos centrais (título, apresentação, local, datas/horários, vagas, categoria, liga)
- * viram as colunas do evento; o formulário completo segue em JSON no campo `proposta`
- * para a análise do CAEX (RF29) e para reabrir o formulário quando o CAEX pede ajustes.
+ * RF27: cada campo do formulário CAEX vira uma coluna do evento (ver mappers/eventoRequestMapper.ts);
+ * o formulário completo também segue em JSON no campo `proposta`, para reabri-lo quando o CAEX pede ajustes.
  */
-import type { EventoRequestDTO, EventSubmission } from "./types";
+import { LocalDateTime } from "./dates";
+import type { EventSubmission } from "./types";
 
 export type YesNo = "sim" | "nao";
 
@@ -48,7 +48,6 @@ export const APRESENTACAO_MAX = 1000;
 
 /** Limites das colunas do evento no backend (tabela "eventos"). */
 export const TITULO_MAX = 150;
-const LOCAL_MAX = 150;
 
 export interface EventProposal {
   // 1. Proponente
@@ -59,8 +58,8 @@ export interface EventProposal {
   lattes: string;
   miniCurriculo: string;
   isEntidade: YesNo | null;
-  /** Liga responsável (obrigatória para estudantes; professores podem deixar vazio). */
-  ligaId: number | null;
+  /** Entidade responsável (obrigatória para estudantes; professores podem deixar vazio). */
+  entidadeId: number | null;
   entidade: string;
   presidenteNome: string;
   presidenteEmail: string;
@@ -119,7 +118,7 @@ export const emptyProposal = (prefill: Partial<EventProposal> = {}): EventPropos
   lattes: "",
   miniCurriculo: "",
   isEntidade: null,
-  ligaId: null,
+  entidadeId: null,
   entidade: "",
   presidenteNome: "",
   presidenteEmail: "",
@@ -234,16 +233,10 @@ const toDateTime = (date: string, time: string): Date | null => {
   return d;
 };
 
-/** dd/mm/aaaa + hh:mm → "aaaa-mm-ddThh:mm:00" (LocalDateTime do backend, sem fuso). */
-const toLocalIso = (date: string, time: string) => {
-  const [dd, mm, yyyy] = date.split("/");
-  return `${yyyy}-${mm}-${dd}T${time}:00`;
-};
-
-/** "aaaa-mm-ddThh:mm..." → { date: "dd/mm/aaaa", time: "hh:mm" } */
+/** "aaaa-mm-dd[Thh:mm...]" → { date: "dd/mm/aaaa", time: "hh:mm" } (campos do formulário). */
 export const splitLocalIso = (iso: string) => {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-  return m ? { date: `${m[3]}/${m[2]}/${m[1]}`, time: `${m[4]}:${m[5]}` } : { date: "", time: "" };
+  const d = LocalDateTime.parse(iso);
+  return { date: d?.dateLabel ?? "", time: d?.time?.clock ?? "" };
 };
 
 // ---------- Validação ----------
@@ -266,13 +259,13 @@ const isValidCpf = (v: string) => {
 const REQUIRED = "Campo obrigatório";
 
 export interface ProposalRules {
-  /** Estudantes só criam eventos pela liga (RF27); professores e coordenadores podem criar sem liga. */
-  requiresLeague: boolean;
+  /** Estudantes só criam eventos pela entidade (RF27); professores e coordenadores podem criar sem entidade. */
+  requiresGroup: boolean;
   /** Referência para "data futura"; injetável para testes. */
   now?: Date;
 }
 
-export function validateProposal(p: EventProposal, { requiresLeague, now = new Date() }: ProposalRules): ProposalErrors {
+export function validateProposal(p: EventProposal, { requiresGroup, now = new Date() }: ProposalRules): ProposalErrors {
   const e: ProposalErrors = {};
   const req = (field: ProposalField, ok: boolean, msg = REQUIRED) => {
     if (!ok && !e[field]) e[field] = msg;
@@ -291,7 +284,7 @@ export function validateProposal(p: EventProposal, { requiresLeague, now = new D
   req("lattes", URL_RE.test(p.lattes.trim()), "Link inválido");
   req("miniCurriculo", filled(p.miniCurriculo));
   req("isEntidade", p.isEntidade !== null, "Selecione uma opção");
-  if (requiresLeague) req("ligaId", p.ligaId !== null, "Selecione a liga responsável pelo evento");
+  if (requiresGroup) req("entidadeId", p.entidadeId !== null, "Selecione a entidade responsável pelo evento");
   if (p.isEntidade === "sim") {
     req("entidade", filled(p.entidade), "Informe a entidade estudantil");
     if (filled(p.presidenteEmail)) req("presidenteEmail", EMAIL_RE.test(p.presidenteEmail.trim()), "E-mail inválido");
@@ -356,48 +349,7 @@ export function validateProposal(p: EventProposal, { requiresLeague, now = new D
   return e;
 }
 
-// ---------- Conversão para a API (RF27) ----------
-
-/** "Até 50 participantes" → 50; "Acima de ..." → sem limite (null). */
-export const capacityFromVagas = (vagas: string | null): number | null => {
-  const m = vagas ? /^Até (\d+)/.exec(vagas) : null;
-  return m ? Number(m[1]) : null;
-};
-
-const stripParenthetical = (v: string) => v.replace(/\s*\(.*\)\s*$/, "");
-
-/** Local exibido no evento: local + espaço preferencial (ex.: "Campus da UCSAL - Pituaçu · Auditório"). */
-export function buildPlace(p: EventProposal): string {
-  if (p.local === "Online") return "Online";
-  const base = p.local === "Outro" ? p.localOutro.trim() : (p.local ?? "");
-  const space =
-    p.espaco === "Laboratório (especificar)" || p.espaco === "Outro"
-      ? p.espacoDetalhe.trim()
-      : p.espaco
-        ? stripParenthetical(p.espaco)
-        : "";
-  const place = space ? `${base} · ${space}` : base;
-  return place.length > LOCAL_MAX ? `${place.slice(0, LOCAL_MAX - 1)}…` : place;
-}
-
-/** Versão do JSON salvo em `proposta`, para conseguir migrar o formato no futuro. */
-const PROPOSAL_VERSION = 1;
-
-/** Corpo de POST /eventos e PUT /eventos/{id}. Supõe uma proposta já validada. */
-export function toEventoRequest(p: EventProposal): EventoRequestDTO {
-  return {
-    titulo: p.titulo.trim(),
-    descricao: p.apresentacao.trim(),
-    local: buildPlace(p),
-    dataInicio: toLocalIso(p.inicio, p.horaInicio),
-    dataFim: toLocalIso(p.termino, p.horaTermino),
-    modalidade: p.local === "Online" ? "online" : "presencial",
-    capacidade: capacityFromVagas(p.vagas),
-    categoriaId: p.categoriaId as number,
-    ligaId: p.ligaId,
-    proposta: JSON.stringify({ versao: PROPOSAL_VERSION, ...p }),
-  };
-}
+// A conversão para o corpo da API (RF27) fica em mappers/eventoRequestMapper.ts.
 
 /**
  * Lê o JSON salvo em `proposta`. Só aproveita os campos conhecidos e com o tipo certo,
@@ -445,7 +397,7 @@ export function proposalFromSubmission(s: EventSubmission, prefill: Partial<Even
     titulo: s.title,
     apresentacao: s.description,
     categoriaId: s.categoryId,
-    ligaId: s.leagueId,
+    entidadeId: s.groupId,
     inicio: start.date,
     horaInicio: start.time,
     termino: end.date,

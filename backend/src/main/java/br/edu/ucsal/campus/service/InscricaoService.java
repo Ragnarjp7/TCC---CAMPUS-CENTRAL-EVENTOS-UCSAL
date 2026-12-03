@@ -164,8 +164,8 @@ public class InscricaoService {
     }
 
     // Lista todas as inscrições do evento, incluindo canceladas.
-    // Consulta: CAEX/ADMIN, quem cadastrou o evento, o orientador da liga
-    // ou membro da liga com VER_INSCRITOS.
+    // Consulta: CAEX/ADMIN, quem cadastrou o evento, o orientador da entidade
+    // ou membro da entidade com VER_INSCRITOS.
     @Transactional(readOnly = true)
     public List<DTOInscricaoResponse> listarPorEvento(
             Long eventoId,

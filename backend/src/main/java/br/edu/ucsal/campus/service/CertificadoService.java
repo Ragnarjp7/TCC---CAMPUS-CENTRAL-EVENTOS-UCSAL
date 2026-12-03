@@ -217,7 +217,7 @@ public class CertificadoService {
                         "Evento não encontrado"));
     }
 
-    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da liga com EMITIR_CERTIFICADO
+    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da entidade com EMITIR_CERTIFICADO
     private void validarEmissor(Evento evento, UsuarioAutenticado usuario) {
         autorizacaoEvento.exigirOperacao(
                 evento,

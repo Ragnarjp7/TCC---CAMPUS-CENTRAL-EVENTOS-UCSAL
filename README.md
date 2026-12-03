@@ -1,6 +1,6 @@
 # Campus Central de Eventos UCSAL
 
-Aplicativo mobile e API para divulgação e gestão de eventos acadêmicos e ligas da UCSAL.
+Aplicativo mobile e API para divulgação e gestão de eventos acadêmicos e entidades estudantis (ligas, atléticas, empresas júnior...) da UCSAL.
 
 ## Visão geral
 
@@ -8,7 +8,7 @@ Aplicativo mobile e API para divulgação e gestão de eventos acadêmicos e lig
 - `frontend/` — aplicativo React Native com Expo e TypeScript.
 - `postman/` — coleção e recursos do workspace para testar a API.
 
-O sistema inclui autenticação por perfil, consulta e criação de eventos, inscrições, análise de eventos pelo CAEX, gestão de ligas e membros, notificações, publicações, confirmação de presença e certificados.
+O sistema inclui autenticação por perfil, consulta e criação de eventos, inscrições, análise de eventos pelo CAEX, gestão de entidades estudantis e membros, notificações, publicações, confirmação de presença e certificados.
 
 ## Pré-requisitos
 
@@ -40,6 +40,9 @@ Configure as variáveis de ambiente antes de iniciar a API:
 | `CAMPUS_SEED_ENABLED` | Ativa a criação de dados de demonstração | Desativada |
 | `CORS_ORIGINS` | Origem permitida para chamadas feitas pelo navegador | `http://localhost:8081` |
 | `MAIL_USER` e `MAIL_PASSWORD` | Credenciais SMTP, caso seja usado o envio de e-mails | Vazias |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` | Conta do Cloudinary para as fotos de perfil; sem elas, só o envio de fotos falha | Vazias |
+
+Em vez de variáveis de ambiente, os valores podem ficar em `backend/application-local.properties` (ignorado pelo Git), por exemplo `app.cloudinary.api-secret=...`.
 
 No PowerShell, a partir da raiz do repositório:
 
@@ -66,7 +69,7 @@ Mantenha o mesmo `JWT_SECRET` entre reinicializações para que os tokens emitid
 
 ### Dados de demonstração
 
-Para criar dados iniciais, inicie o backend com `CAMPUS_SEED_ENABLED=true` e um banco sem cursos cadastrados. A carga cria cursos, contas de exemplo, uma liga e categorias de eventos. Ela não é executada novamente quando já existem cursos.
+Os cursos de graduação da Católica (com a duração em semestres) vêm da migração `V4__cursos_catolica.sql`. Para criar o restante dos dados iniciais, inicie o backend com `CAMPUS_SEED_ENABLED=true` num banco sem usuários. A carga cria contas de exemplo, uma entidade estudantil (liga acadêmica de Engenharia de Software) e categorias de eventos. Ela não é executada novamente quando já existem usuários.
 
 Contas criadas:
 
@@ -75,8 +78,8 @@ Contas criadas:
 | `admin@ucsal.edu.br` | Administrador |
 | `caex@ucsal.edu.br` | CAEX |
 | `estagio@ucsal.edu.br` | Núcleo de Estágio (CEPRO) |
-| `carlos@ucsal.edu.br` | Professor e coordenador |
-| `maria@ucsal.edu.br` | Aluna e presidente da liga de exemplo |
+| `carlos@ucsal.edu.br` | Professor e coordenador de Engenharia de Software |
+| `maria@ucsal.edu.br` | Aluna e presidente da entidade de exemplo |
 
 A senha atualmente definida pela carga inicial no código é `123456`. `SEED_INITIAL_PASSWORD` ainda não está vinculada à configuração da senha.
 
@@ -102,10 +105,10 @@ O frontend usa o modo mock quando `EXPO_PUBLIC_API_URL` está vazio. Para isso, 
 | `estagio` | Núcleo de Estágio |
 | `professor` | Professor |
 | `coordenador` | Professor e coordenador |
-| `presidente` | Aluno presidente de liga |
-| `ligante` | Aluno membro de liga |
+| `presidente` | Aluno presidente de entidade estudantil |
+| `membro` | Aluno membro de entidade estudantil, sem cargo |
 
-Outros nomes entram como aluno sem vínculo de liga.
+Outros nomes entram como aluno sem vínculo com entidades.
 
 Para conectar à API, defina `EXPO_PUBLIC_API_URL` no arquivo `frontend/.env`, por exemplo:
 
@@ -121,18 +124,41 @@ npx expo start -c
 
 ## Regras de permissão
 
-O filtro (`SecurityConfig`) barra por papel global; as regras que dependem do recurso ficam em `security/AutorizacaoLiga` e `security/AutorizacaoEvento`, usadas por todos os serviços.
+O filtro (`SecurityConfig`) barra por papel global; as regras que dependem do recurso ficam em `security/AutorizacaoEntidade`, `security/AutorizacaoEvento` e na hierarquia de moderação (`security/moderacao`), usadas pelos serviços.
+
+### Moderação
+
+`Moderacao` é a superclasse dos perfis que moderam a plataforma. Cada filha declara só **quais poderes** tem e **até onde** eles alcançam; a pergunta "pode X sobre Y?" é a mesma para todas:
+
+| Perfil | Poderes | Alcance |
+| --- | --- | --- |
+| `Admin` e `Caex` (via `ModeracaoInstitucional`) | Todos, inclusive analisar eventos | A instituição inteira: todos os cursos, entidades e publicações gerais |
+| `Coordenador` | Gerir alunos, gerir entidades, transferir liderança, moderar publicações | Só os cursos que coordena (um ou vários) |
+| `LiderancaEstudantil` | Transferir liderança | Só as entidades que preside |
+
+Para um novo perfil, crie uma filha de `Moderacao` e a sua `FonteModeracao` (um `@Component` que diz quem exerce essa moderação). Para um novo poder, acrescente-o em `Poder` e nas filhas que o têm. Os serviços perguntam pelo poder (`moderacoes.de(usuario).pode(Poder.X, curso)`), nunca pelo papel; `pode(Poder.X)` sem alvo vale só para quem alcança a instituição inteira.
+
+Em nome de quem uma publicação sai é decidido por `TipoAutorPublicacao`: a ordem das constantes é a prioridade (CAEX/Admin, coordenação, professor, entidade).
+
+### Quem pode o quê
 
 | Ação | Quem pode |
 | --- | --- |
-| Cadastrar aluno | CAEX e ADMIN (qualquer curso); coordenador (só o próprio curso) |
-| Criar evento sem liga | Professor, coordenador, CAEX e ADMIN |
-| Criar evento por uma liga | Presidência da liga, professor orientador, CAEX e ADMIN |
+| Cadastrar, consultar e mudar a situação acadêmica de alunos | Admin e CAEX (qualquer curso); coordenador (cursos que coordena) |
+| Criar, aprovar e rejeitar entidades estudantis; definir orientador | Admin e CAEX (qualquer curso); coordenador (cursos que coordena) |
+| Transferir a liderança de uma entidade | A própria liderança, o coordenador do curso, Admin e CAEX |
+| Trocar a própria senha (`PATCH /auth/senha`) | Qualquer usuário logado |
+| Criar evento sem entidade | Professor, coordenador, CAEX e ADMIN |
+| Criar evento por uma entidade | Presidência da entidade, professor orientador, CAEX e ADMIN |
 | Aprovar/pedir ajustes/rejeitar evento | CAEX e ADMIN (eventos criados por eles já nascem aprovados) |
+| Editar, excluir e consultar administrativamente publicações de terceiros | Admin e CAEX (todas); coordenador (as específicas dos cursos que coordena; na consulta, também as gerais) |
+| Direcionar publicação a um curso específico em nome da coordenação | Só para cursos que o coordenador coordena |
 | Ver inscritos, gerar QR Code, emitir certificados | CAEX, ADMIN, quem criou o evento, o orientador ou membro com `VER_INSCRITOS` / `REGISTRAR_PRESENCA` / `EMITIR_CERTIFICADO` |
-| Gerenciar membros e cargos da liga | Membro com `GERENCIAR_MEMBROS` / `GERENCIAR_CARGOS` |
+| Gerenciar membros e cargos da entidade | Membro com `GERENCIAR_MEMBROS` / `GERENCIAR_CARGOS` |
 
-Dentro da liga não há escalada de privilégio: ninguém concede uma permissão que o próprio cargo não tem, altera o próprio cargo, mexe em quem tem mais permissões que ele ou toca na presidência. A presidência é criada na aprovação da liga com todas as permissões, é a única com `CRIAR_EVENTO` e não pode ser editada, excluída, duplicada nem atribuída pelos alunos.
+Entidades estudantis (`/entidades`) têm um tipo: `LIGA_ACADEMICA`, `ATLETICA`, `EMPRESA_JUNIOR`, `CENTRO_ACADEMICO` ou `OUTRA`, e sempre pertencem a um curso.
+
+Dentro da entidade não há escalada de privilégio: ninguém concede uma permissão que o próprio cargo não tem, altera o próprio cargo, mexe em quem tem mais permissões que ele ou toca na presidência. A presidência é criada na aprovação da entidade com todas as permissões, é a única com `CRIAR_EVENTO` e não pode ser editada, excluída, duplicada nem atribuída pelos alunos; ela só muda de mãos pela transferência de liderança.
 
 Respostas de erro: 400 dado inválido, 401 sem login, 403 sem permissão, 404 inexistente, 409 regra de negócio.
 

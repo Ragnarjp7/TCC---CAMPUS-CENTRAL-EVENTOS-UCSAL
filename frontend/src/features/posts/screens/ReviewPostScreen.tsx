@@ -146,7 +146,7 @@ export default function ReviewPostScreen({ navigation, route }: RootScreenProps<
 
           <Card title="Dados para análise">
             <Row Icon={UserRound} label="Autor" value={[p.author.name, p.author.email].join(" · ")} />
-            <Row Icon={Users} label="Publicando como" value={p.leagueName ?? "Em nome próprio"} />
+            <Row Icon={Users} label="Publicando como" value={p.groupName ?? "Em nome próprio"} />
             <Row Icon={Newspaper} label="Categoria" value={p.category} />
             <Row Icon={Eye} label="Quem pode ver" value={VISIBILIDADE_LABEL[p.visibility]} />
           </Card>

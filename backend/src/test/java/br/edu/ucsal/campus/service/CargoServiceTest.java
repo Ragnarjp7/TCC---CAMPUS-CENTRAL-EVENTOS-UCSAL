@@ -3,15 +3,15 @@ package br.edu.ucsal.campus.service;
 import br.edu.ucsal.campus.dto.DTOCargoRequest;
 import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.model.Cargo;
-import br.edu.ucsal.campus.model.Liga;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.EntidadeEstudantil;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.repository.CargoRepository;
-import br.edu.ucsal.campus.repository.LigaRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
-import br.edu.ucsal.campus.security.AutorizacaoLiga;
+import br.edu.ucsal.campus.repository.EntidadeEstudantilRepository;
+import br.edu.ucsal.campus.repository.MembroEntidadeRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEntidade;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,7 +25,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static br.edu.ucsal.campus.Fixtures.cargo;
-import static br.edu.ucsal.campus.Fixtures.liga;
+import static br.edu.ucsal.campus.Fixtures.entidade;
 import static br.edu.ucsal.campus.Fixtures.logado;
 import static br.edu.ucsal.campus.Fixtures.membro;
 import static br.edu.ucsal.campus.Fixtures.presidencia;
@@ -40,56 +40,56 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * Cenários de escalada de privilégio entre alunos da mesma liga.
+ * Cenários de escalada de privilégio entre alunos da mesma entidade.
  */
 @ExtendWith(MockitoExtension.class)
 class CargoServiceTest {
 
-    private static final Long LIGA = 1L;
+    private static final Long ENTIDADE = 1L;
 
     @Mock CargoRepository cargoRepository;
-    @Mock LigaRepository ligaRepository;
-    @Mock MembroLigaRepository membroLigaRepository;
+    @Mock EntidadeEstudantilRepository entidadeEstudantilRepository;
+    @Mock MembroEntidadeRepository membroEntidadeRepository;
 
     private CargoService service;
 
-    private final Liga liga = liga(LIGA);
-    private final Cargo cargoPresidencia = presidencia(1L, liga);
-    private final Cargo cargoDiretor = cargo(2L, liga, "Diretor",
+    private final EntidadeEstudantil entidade = entidade(ENTIDADE);
+    private final Cargo cargoPresidencia = presidencia(1L, entidade);
+    private final Cargo cargoDiretor = cargo(2L, entidade, "Diretor",
             Permissao.GERENCIAR_CARGOS, Permissao.GERENCIAR_MEMBROS, Permissao.PUBLICAR);
-    private final Cargo cargoDivulgacao = cargo(3L, liga, "Divulgação", Permissao.PUBLICAR);
+    private final Cargo cargoDivulgacao = cargo(3L, entidade, "Divulgação", Permissao.PUBLICAR);
 
-    private final MembroLiga presidente = membro(1L, 10L, liga, cargoPresidencia);
-    private final MembroLiga diretor = membro(2L, 20L, liga, cargoDiretor);
-    private final MembroLiga ligante = membro(3L, 30L, liga, null);
+    private final MembroEntidade presidente = membro(1L, 10L, entidade, cargoPresidencia);
+    private final MembroEntidade diretor = membro(2L, 20L, entidade, cargoDiretor);
+    private final MembroEntidade membroSemCargo = membro(3L, 30L, entidade, null);
 
     private final UsuarioAutenticado usuarioPresidente = logado(10L, Papel.ALUNO);
     private final UsuarioAutenticado usuarioDiretor = logado(20L, Papel.ALUNO);
-    private final UsuarioAutenticado usuarioLigante = logado(30L, Papel.ALUNO);
+    private final UsuarioAutenticado usuarioMembroSemCargo = logado(30L, Papel.ALUNO);
 
     @BeforeEach
     void setUp() {
         service = new CargoService(
                 cargoRepository,
-                ligaRepository,
-                membroLigaRepository,
-                new AutorizacaoLiga(membroLigaRepository),
+                entidadeEstudantilRepository,
+                membroEntidadeRepository,
+                new AutorizacaoEntidade(membroEntidadeRepository),
                 mock(AuditoriaService.class));
 
-        for (MembroLiga m : new MembroLiga[] { presidente, diretor, ligante }) {
-            lenient().when(membroLigaRepository.buscarMembroAtivo(
-                    m.getAluno().getUsuario().getId(), LIGA, StatusMembro.ATIVO))
+        for (MembroEntidade m : new MembroEntidade[] { presidente, diretor, membroSemCargo }) {
+            lenient().when(membroEntidadeRepository.buscarMembroAtivo(
+                    m.getAluno().getUsuario().getId(), ENTIDADE, StatusMembro.ATIVO))
                     .thenReturn(Optional.of(m));
-            lenient().when(membroLigaRepository.findById(m.getId())).thenReturn(Optional.of(m));
+            lenient().when(membroEntidadeRepository.findById(m.getId())).thenReturn(Optional.of(m));
         }
 
         for (Cargo c : new Cargo[] { cargoPresidencia, cargoDiretor, cargoDivulgacao }) {
             lenient().when(cargoRepository.findById(c.getId())).thenReturn(Optional.of(c));
         }
 
-        lenient().when(ligaRepository.findById(LIGA)).thenReturn(Optional.of(liga));
+        lenient().when(entidadeEstudantilRepository.findById(ENTIDADE)).thenReturn(Optional.of(entidade));
         lenient().when(cargoRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        lenient().when(membroLigaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        lenient().when(membroEntidadeRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
     }
 
     private static DTOCargoRequest pedido(String nome, Permissao... permissoes) {
@@ -99,8 +99,8 @@ class CargoServiceTest {
     // ---------- Criação de cargos ----------
 
     @Test
-    void liganteSemCargoNaoGerenciaCargos() {
-        assertThatThrownBy(() -> service.criar(LIGA, pedido("Qualquer"), usuarioLigante))
+    void membroSemCargoNaoGerenciaCargos() {
+        assertThatThrownBy(() -> service.criar(ENTIDADE, pedido("Qualquer"), usuarioMembroSemCargo))
                 .isInstanceOf(AccessDeniedException.class);
         verify(cargoRepository, never()).save(any());
     }
@@ -108,28 +108,28 @@ class CargoServiceTest {
     @Test
     void membroNaoCriaCargoComPermissaoQueNaoTem() {
         assertThatThrownBy(() -> service.criar(
-                LIGA, pedido("Certificados", Permissao.EMITIR_CERTIFICADO), usuarioDiretor))
+                ENTIDADE, pedido("Certificados", Permissao.EMITIR_CERTIFICADO), usuarioDiretor))
                 .isInstanceOf(AccessDeniedException.class);
         verify(cargoRepository, never()).save(any());
     }
 
     @Test
     void ninguemDuplicaAPresidencia() {
-        assertThatThrownBy(() -> service.criar(LIGA, pedido(" presidente "), usuarioPresidente))
+        assertThatThrownBy(() -> service.criar(ENTIDADE, pedido(" presidente "), usuarioPresidente))
                 .isInstanceOf(ConflitoException.class);
     }
 
     @Test
     void criarEventoEhExclusivoDaPresidencia() {
         assertThatThrownBy(() -> service.criar(
-                LIGA, pedido("Eventos", Permissao.CRIAR_EVENTO), usuarioPresidente))
+                ENTIDADE, pedido("Eventos", Permissao.CRIAR_EVENTO), usuarioPresidente))
                 .isInstanceOf(ConflitoException.class);
     }
 
     @Test
     void presidenciaCriaCargoComPermissoesDelegaveis() {
         Cargo criado = service.criar(
-                LIGA, pedido("Secretaria", Permissao.EMITIR_CERTIFICADO, Permissao.VER_INSCRITOS),
+                ENTIDADE, pedido("Secretaria", Permissao.EMITIR_CERTIFICADO, Permissao.VER_INSCRITOS),
                 usuarioPresidente);
 
         assertThat(criado.getPermissoes())
@@ -141,14 +141,14 @@ class CargoServiceTest {
     @Test
     void ninguemEditaAPresidencia() {
         assertThatThrownBy(() -> service.atualizar(
-                LIGA, cargoPresidencia.getId(), pedido("Presidente"), usuarioPresidente))
+                ENTIDADE, cargoPresidencia.getId(), pedido("Presidente"), usuarioPresidente))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void membroNaoTurbinaUmCargoComPermissoesQueNaoTem() {
         assertThatThrownBy(() -> service.atualizar(
-                LIGA, cargoDivulgacao.getId(),
+                ENTIDADE, cargoDivulgacao.getId(),
                 pedido("Divulgação", Permissao.PUBLICAR, Permissao.EMITIR_CERTIFICADO),
                 usuarioDiretor))
                 .isInstanceOf(AccessDeniedException.class);
@@ -159,49 +159,49 @@ class CargoServiceTest {
     @Test
     void membroNaoTrocaOProprioCargo() {
         assertThatThrownBy(() -> service.atribuirCargo(
-                LIGA, diretor.getId(), cargoDivulgacao.getId(), usuarioDiretor))
+                ENTIDADE, diretor.getId(), cargoDivulgacao.getId(), usuarioDiretor))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void membroNaoRebaixaAPresidencia() {
         assertThatThrownBy(() -> service.atribuirCargo(
-                LIGA, presidente.getId(), cargoDivulgacao.getId(), usuarioDiretor))
+                ENTIDADE, presidente.getId(), cargoDivulgacao.getId(), usuarioDiretor))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void presidenciaNaoEhAtribuivel() {
         assertThatThrownBy(() -> service.atribuirCargo(
-                LIGA, ligante.getId(), cargoPresidencia.getId(), usuarioPresidente))
+                ENTIDADE, membroSemCargo.getId(), cargoPresidencia.getId(), usuarioPresidente))
                 .isInstanceOf(AccessDeniedException.class);
-        verify(membroLigaRepository, never()).save(any());
+        verify(membroEntidadeRepository, never()).save(any());
     }
 
     @Test
     void membroNaoDaACargoAcimaDoProprio() {
-        Cargo cargoCertificados = cargo(4L, liga, "Certificados", Permissao.EMITIR_CERTIFICADO);
+        Cargo cargoCertificados = cargo(4L, entidade, "Certificados", Permissao.EMITIR_CERTIFICADO);
         lenient().when(cargoRepository.findById(eq(4L))).thenReturn(Optional.of(cargoCertificados));
 
         assertThatThrownBy(() -> service.atribuirCargo(
-                LIGA, ligante.getId(), cargoCertificados.getId(), usuarioDiretor))
+                ENTIDADE, membroSemCargo.getId(), cargoCertificados.getId(), usuarioDiretor))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
     void gestorAtribuiCargoDentroDoQueEleTem() {
-        MembroLiga atualizado = service.atribuirCargo(
-                LIGA, ligante.getId(), cargoDivulgacao.getId(), usuarioDiretor);
+        MembroEntidade atualizado = service.atribuirCargo(
+                ENTIDADE, membroSemCargo.getId(), cargoDivulgacao.getId(), usuarioDiretor);
 
         assertThat(atualizado.getCargo()).isSameAs(cargoDivulgacao);
     }
 
     @Test
-    void naoMexeEmCargoDeOutraLiga() {
-        Cargo deOutraLiga = cargo(9L, liga(2L), "Diretor", Permissao.PUBLICAR);
-        lenient().when(cargoRepository.findById(anyLong())).thenReturn(Optional.of(deOutraLiga));
+    void naoMexeEmCargoDeOutraEntidade() {
+        Cargo deOutraEntidade = cargo(9L, entidade(2L), "Diretor", Permissao.PUBLICAR);
+        lenient().when(cargoRepository.findById(anyLong())).thenReturn(Optional.of(deOutraEntidade));
 
-        assertThatThrownBy(() -> service.atribuirCargo(LIGA, ligante.getId(), 9L, usuarioPresidente))
+        assertThatThrownBy(() -> service.atribuirCargo(ENTIDADE, membroSemCargo.getId(), 9L, usuarioPresidente))
                 .isInstanceOf(br.edu.ucsal.campus.exception.NaoEncontradoException.class);
     }
 }

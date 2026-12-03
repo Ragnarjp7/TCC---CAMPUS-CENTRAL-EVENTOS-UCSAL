@@ -4,7 +4,7 @@ import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, Vie
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MessageSquareWarning } from "lucide-react-native";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { can, isInstitutional, leaguesWith } from "@/features/auth/permissions";
+import { can, isInstitutional, groupsWith } from "@/features/auth/permissions";
 import { POST_CATEGORIES } from "@/features/feed/types";
 import type { PostVisibility } from "@/features/feed/types";
 import { ErrorText, FormField, ImagePickerField, Label, OptionGroup } from "@/shared/components/form";
@@ -35,33 +35,33 @@ interface PostFormProps {
 
 /**
  * RF05/RF06 - Nova publicação para o feed (ou reenvio após ajustes).
- * Estudantes publicam em nome da liga (cargo com PUBLICAR); professores e coordenadores, em nome próprio.
+ * Estudantes publicam em nome da entidade (cargo com PUBLICAR); professores e coordenadores, em nome próprio.
  */
 export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
   const { user } = useAuth();
-  const leagues = leaguesWith(user, "PUBLICAR");
-  // professor, coordenador, CAEX e administração publicam sem liga
-  const requiresLeague = !isInstitutional(user) && !can(user, "event:review") && editing === null;
+  const groups = groupsWith(user, "PUBLICAR");
+  // professor, coordenador, CAEX e administração publicam sem entidade
+  const requiresGroup = !isInstitutional(user) && !can(user, "event:review") && editing === null;
   const autoApprove = can(user, "event:review");
 
   const [draft, setDraft] = useState<PostDraft>(() => {
     if (editing) return draftFromPost(editing);
-    const only = requiresLeague && leagues.length === 1 ? leagues[0] : null;
-    return emptyPostDraft({ ligaId: only?.leagueId ?? null, ligaNome: only?.leagueName ?? null });
+    const only = requiresGroup && groups.length === 1 ? groups[0] : null;
+    return emptyPostDraft({ entidadeId: only?.groupId ?? null, entidadeNome: only?.groupName ?? null });
   });
   const [submitted, setSubmitted] = useState(false);
-  const errors = useMemo(() => (submitted ? validatePostDraft(draft, { requiresLeague }) : {}), [submitted, draft, requiresLeague]);
+  const errors = useMemo(() => (submitted ? validatePostDraft(draft, { requiresGroup }) : {}), [submitted, draft, requiresGroup]);
 
   const set = <K extends keyof PostDraft>(field: K, value: PostDraft[K]) => setDraft((prev) => ({ ...prev, [field]: value }));
 
-  const selectLeague = (id: string) => {
-    const league = leagues.find((l) => String(l.leagueId) === id);
-    if (league) setDraft((prev) => ({ ...prev, ligaId: league.leagueId, ligaNome: league.leagueName }));
+  const selectGroup = (id: string) => {
+    const group = groups.find((l) => String(l.groupId) === id);
+    if (group) setDraft((prev) => ({ ...prev, entidadeId: group.groupId, entidadeNome: group.groupName }));
   };
 
   const review = () => {
     setSubmitted(true);
-    const found = validatePostDraft(draft, { requiresLeague });
+    const found = validatePostDraft(draft, { requiresGroup });
     const count = Object.keys(found).length;
     if (count > 0) {
       Alert.alert("Revise a publicação", count === 1 ? "Há 1 campo pendente." : `Há ${count} campos pendentes.`);
@@ -79,7 +79,7 @@ export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
     ]);
   };
 
-  const leagueOptions = leagues.map((l) => ({ value: String(l.leagueId), label: l.leagueName }));
+  const groupOptions = groups.map((l) => ({ value: String(l.groupId), label: l.groupName }));
 
   return (
     <SafeAreaView testID="create-post-screen" edges={["top", "bottom"]} className="flex-1 bg-white">
@@ -117,25 +117,25 @@ export function PostForm({ navigation, editing, kindSwitch }: PostFormProps) {
 
           <View className="gap-4 rounded-2xl border border-slate-100 bg-white p-4">
             {editing ? (
-              editing.leagueName && (
+              editing.groupName && (
                 <View className="gap-1.5">
                   <Label text="Publicando como" />
-                  <Text className="text-sm font-semibold text-slate-600">{editing.leagueName}</Text>
+                  <Text className="text-sm font-semibold text-slate-600">{editing.groupName}</Text>
                 </View>
               )
-            ) : requiresLeague ? (
-              leagueOptions.length > 0 ? (
+            ) : requiresGroup ? (
+              groupOptions.length > 0 ? (
                 <OptionGroup
-                  testID="post-liga"
+                  testID="post-entidade"
                   label="Publicar em nome de"
                   required
-                  options={leagueOptions}
-                  value={draft.ligaId != null ? String(draft.ligaId) : null}
-                  error={errors.ligaId}
-                  onChange={selectLeague}
+                  options={groupOptions}
+                  value={draft.entidadeId != null ? String(draft.entidadeId) : null}
+                  error={errors.entidadeId}
+                  onChange={selectGroup}
                 />
               ) : (
-                <ErrorText message="Seu cargo não permite publicar por nenhuma liga." />
+                <ErrorText message="Seu cargo não permite publicar por nenhuma entidade." />
               )
             ) : null}
 

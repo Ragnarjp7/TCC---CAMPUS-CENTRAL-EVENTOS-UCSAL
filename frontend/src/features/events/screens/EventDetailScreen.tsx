@@ -26,6 +26,7 @@ import type { RootScreenProps } from "@/navigation/types";
 import { DateBadge } from "../components/DateBadge";
 import { StatusBadge } from "../components/StatusBadge";
 import { EVENT_STATUS } from "../status";
+import { EventSchedule, LocalDateTime } from "../dates";
 import { useEnrollment } from "../hooks/useEnrollment";
 import { useEvent } from "../hooks/useEvent";
 import type { CampusEvent, EventMonth } from "../types";
@@ -47,16 +48,10 @@ const MONTH_NAMES: Record<EventMonth, string> = {
 // Eventos do modo mock não têm data completa
 const FALLBACK_YEAR = 2026;
 
-const eventYear = (e: CampusEvent) => (e.startsAt ? Number(e.startsAt.slice(0, 4)) : FALLBACK_YEAR);
+const eventYear = (e: CampusEvent) => LocalDateTime.parse(e.startsAt)?.year ?? FALLBACK_YEAR;
 
-/** Compara a data de fim (horário local, sem fuso) com agora. */
-const hasEnded = (e: CampusEvent) => {
-  if (!e.endsAt) return false;
-  const [date, time = "00:00"] = e.endsAt.split("T");
-  const [y, m, d] = date.split("-").map(Number);
-  const [hh, mm] = time.split(":").map(Number);
-  return new Date(y, m - 1, d, hh, mm).getTime() < Date.now();
-};
+/** Compara o término (horário local, sem fuso) com agora. */
+const hasEnded = (e: CampusEvent) => EventSchedule.fromIso(e.startsAt, e.endsAt).hasEnded();
 
 interface InfoRowProps {
   Icon: LucideIcon;

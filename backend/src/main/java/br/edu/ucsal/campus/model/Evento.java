@@ -122,15 +122,15 @@ public class Evento {
     @Column(name = "proponente_mini_curriculo", nullable = false, length = 2000)
     private String proponenteMiniCurriculo;
 
-    // Marcado automaticamente quando o evento é criado por uma entidade (liga etc.)
+    // Marcado automaticamente quando o evento é criado por uma entidade (entidade etc.)
     @Column(name = "evento_entidade_estudantil", nullable = false)
     private boolean eventoEntidadeEstudantil = false;
 
-    // Dados do presidente são obtidos a partir da liga, não ficam duplicados aqui
+    // Dados do presidente são obtidos a partir da entidade, não ficam duplicados aqui
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "liga_id")
-    private Liga liga;
+    @JoinColumn(name = "entidade_id")
+    private EntidadeEstudantil entidade;
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
@@ -313,8 +313,8 @@ public class Evento {
     public void setProponenteMiniCurriculo(String value) { this.proponenteMiniCurriculo = value; }
     public boolean isEventoEntidadeEstudantil() { return eventoEntidadeEstudantil; }
     public void setEventoEntidadeEstudantil(boolean value) { this.eventoEntidadeEstudantil = value; }
-    public Liga getLiga() { return liga; }
-    public void setLiga(Liga value) { this.liga = value; }
+    public EntidadeEstudantil getEntidade() { return entidade; }
+    public void setEntidade(EntidadeEstudantil value) { this.entidade = value; }
     public boolean isAprovado() { return status == StatusEvento.APROVADO; }
 
     public boolean isCriadoPor(Long usuarioId) {

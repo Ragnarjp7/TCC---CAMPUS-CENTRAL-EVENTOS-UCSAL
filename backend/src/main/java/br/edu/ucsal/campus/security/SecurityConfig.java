@@ -25,6 +25,9 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    /** Papéis com moderação sobre cursos (o alcance de cada um é decidido em security/moderacao). */
+    private static final String[] MODERACAO_DE_CURSO = {"ADMIN", "CAEX", "COORDENADOR"};
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -49,7 +52,7 @@ public class SecurityConfig {
                         escrever(res, 403,
                                 "Você não tem permissão para esta ação")))
             // O filtro barra o grosso por papel global. Regras que dependem do recurso
-            // (liga, evento, curso) ficam nos serviços, via AutorizacaoLiga/AutorizacaoEvento.
+            // (entidade, evento, curso) ficam nos serviços, via AutorizacaoEntidade/AutorizacaoEvento.
             .authorizeHttpRequests(auth -> auth
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -59,16 +62,16 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/cursos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categorias", "/categorias/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/ligas/publicas").permitAll()
+                .requestMatchers(HttpMethod.GET, "/entidades/publicas").permitAll()
                 .requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar/externo").permitAll()
 
                 // ---------- Alunos ----------
-                // Cadastro: CAEX/ADMIN em qualquer curso; coordenador só no próprio (validado no serviço)
-                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole("CAEX", "ADMIN", "COORDENADOR")
+                // Gestão: Admin/CAEX em qualquer curso; coordenador só nos que coordena (security/moderacao)
                 .requestMatchers("/alunos/me", "/alunos/me/**").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole(MODERACAO_DE_CURSO)
                 .requestMatchers(HttpMethod.GET, "/alunos", "/alunos/*", "/alunos/*/inscricoes")
-                    .hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").hasAnyRole("CAEX", "ADMIN")
+                    .hasAnyRole(MODERACAO_DE_CURSO)
+                .requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").hasAnyRole(MODERACAO_DE_CURSO)
 
                 // ---------- Eventos ----------
                 // RF27/RF29 - acompanhamento e análise (antes de "/eventos/*", que é público)
@@ -95,18 +98,21 @@ public class SecurityConfig {
                 // ---------- Categorias ----------
                 .requestMatchers(HttpMethod.POST, "/categorias").hasAnyRole("CAEX", "ADMIN")
 
-                // ---------- Ligas ----------
-                .requestMatchers(HttpMethod.POST, "/ligas").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.GET, "/ligas/pendentes").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.PUT, "/ligas/*/aprovar", "/ligas/*/rejeitar").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.POST, "/ligas/*/solicitar-participacao").hasRole("ALUNO")
+                // ---------- Entidades ----------
+                // Cadastro e aprovação: Admin/CAEX ou coordenador do curso da entidade (security/moderacao).
+                // Orientador e mudança de liderança só exigem login: o alcance é validado no serviço.
+                .requestMatchers(HttpMethod.POST, "/entidades").hasAnyRole(MODERACAO_DE_CURSO)
+                .requestMatchers(HttpMethod.GET, "/entidades/pendentes").hasAnyRole(MODERACAO_DE_CURSO)
+                .requestMatchers(HttpMethod.PUT, "/entidades/*/aprovar", "/entidades/*/rejeitar")
+                    .hasAnyRole(MODERACAO_DE_CURSO)
+                .requestMatchers(HttpMethod.POST, "/entidades/*/solicitar-participacao").hasRole("ALUNO")
 
-                // RF46 - Solicitações de ajustes das ligas
-                .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-liga/liga/*").hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/solicitacoes-ajustes-liga/*/concluir").hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/solicitacoes-ajustes-liga/aguardando-analise").hasAnyRole("CAEX", "ADMIN")
+                // RF46 - Solicitações de ajustes das entidades
+                .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-entidade/entidade/*").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/solicitacoes-ajustes-entidade/*/concluir").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/solicitacoes-ajustes-entidade/aguardando-analise").hasAnyRole("CAEX", "ADMIN")
 
-                // Membros e cargos das ligas: exigem login; o cargo é validado no serviço
+                // Membros e cargos das entidades: exigem login; o cargo é validado no serviço
                 // (GERENCIAR_MEMBROS / GERENCIAR_CARGOS, sem escalada de privilégio)
 
                 // ---------- Todo o restante exige login ----------

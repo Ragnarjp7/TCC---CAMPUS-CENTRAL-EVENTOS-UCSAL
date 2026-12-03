@@ -11,8 +11,9 @@ import org.springframework.stereotype.Component;
 
 import br.edu.ucsal.campus.model.*;
 import br.edu.ucsal.campus.model.enums.Papel;
-import br.edu.ucsal.campus.model.enums.StatusLiga;
+import br.edu.ucsal.campus.model.enums.StatusEntidade;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
+import br.edu.ucsal.campus.model.enums.TipoEntidade;
 import br.edu.ucsal.campus.repository.*;
 
 import jakarta.transaction.Transactional;
@@ -24,13 +25,15 @@ import jakarta.transaction.Transactional;
 )
 public class CargaInicial implements CommandLineRunner {
 
+    private static final String CURSO_DE_EXEMPLO = "Engenharia de Software";
+
     private final UsuarioRepository usuarioRepository;
     private final CursoRepository cursoRepository;
     private final ProfessorRepository professorRepository;
     private final AlunoRepository alunoRepository;
-    private final LigaRepository ligaRepository;
+    private final EntidadeEstudantilRepository entidadeEstudantilRepository;
     private final CargoRepository cargoRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final MembroEntidadeRepository membroEntidadeRepository;
     private final CategoriaRepository categoriaRepository;
     private final PasswordEncoder passwordEncoder;
     private final String senhaInicial;
@@ -40,9 +43,9 @@ public class CargaInicial implements CommandLineRunner {
             CursoRepository cursoRepository,
             ProfessorRepository professorRepository,
             AlunoRepository alunoRepository,
-            LigaRepository ligaRepository,
+            EntidadeEstudantilRepository entidadeEstudantilRepository,
             CargoRepository cargoRepository,
-            MembroLigaRepository membroLigaRepository,
+            MembroEntidadeRepository membroEntidadeRepository,
             CategoriaRepository categoriaRepository,
             PasswordEncoder passwordEncoder,
             @Value("123456") String senhaInicial) {
@@ -51,9 +54,9 @@ public class CargaInicial implements CommandLineRunner {
         this.cursoRepository = cursoRepository;
         this.professorRepository = professorRepository;
         this.alunoRepository = alunoRepository;
-        this.ligaRepository = ligaRepository;
+        this.entidadeEstudantilRepository = entidadeEstudantilRepository;
         this.cargoRepository = cargoRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.membroEntidadeRepository = membroEntidadeRepository;
         this.categoriaRepository = categoriaRepository;
         this.passwordEncoder = passwordEncoder;
         this.senhaInicial = senhaInicial;
@@ -84,16 +87,14 @@ public class CargaInicial implements CommandLineRunner {
             );
         }
 
-        if (cursoRepository.count() > 0) {
+        // Os cursos vêm da migração V4; a carga só roda num banco ainda sem usuários
+        if (usuarioRepository.count() > 0) {
             return;
         }
 
-        // Criação dos cursos
-        Curso curso = cursoRepository.save(
-            new Curso("Sistemas de Informação")
-        );
-
-        cursoRepository.save(new Curso("Direito"));
+        Curso curso = cursoRepository.findByNomeIgnoreCase(CURSO_DE_EXEMPLO)
+            .orElseThrow(() -> new IllegalStateException(
+                "Curso " + CURSO_DE_EXEMPLO + " não encontrado: verifique as migrações"));
 
         // Criação dos usuários iniciais
         criarUsuario(
@@ -135,7 +136,7 @@ public class CargaInicial implements CommandLineRunner {
         curso.setCoordenador(professor);
         cursoRepository.save(curso);
 
-        // Criação do aluno (presidente e responsável pela liga)
+        // Criação do aluno (presidente e responsável pela entidade)
         Aluno aluno = new Aluno();
 
         aluno.setUsuario(
@@ -151,20 +152,21 @@ public class CargaInicial implements CommandLineRunner {
 
         aluno = alunoRepository.save(aluno);
 
-        // Criação da Liga acadêmica
-        Liga liga = new Liga();
+        // Criação da entidade estudantil (uma liga acadêmica)
+        EntidadeEstudantil entidade = new EntidadeEstudantil();
 
-        liga.setNome("Liga Acadêmica de Tecnologia");
-        liga.setDescricao("Liga de exemplo para testes");
-        liga.setStatus(StatusLiga.APROVADA);
-        liga.setCurso(curso);
-        liga.setOrientador(professor);
-        liga.setAlunoResponsavel(aluno);
+        entidade.setNome("Liga Acadêmica de Tecnologia");
+        entidade.setDescricao("Entidade de exemplo para testes");
+        entidade.setTipo(TipoEntidade.LIGA_ACADEMICA);
+        entidade.setStatus(StatusEntidade.APROVADA);
+        entidade.setCurso(curso);
+        entidade.setOrientador(professor);
+        entidade.setAlunoResponsavel(aluno);
 
-        liga = ligaRepository.save(liga);
+        entidade = entidadeEstudantilRepository.save(entidade);
 
         // Criação do cargo de presidente
-        Cargo presidente = cargoRepository.save(Cargo.presidenciaDe(liga));
+        Cargo presidente = cargoRepository.save(Cargo.presidenciaDe(entidade));
 
         // Categorias de evento (obrigatórias no cadastro de eventos)
         if (categoriaRepository.count() == 0) {
@@ -176,14 +178,14 @@ public class CargaInicial implements CommandLineRunner {
             categoriaRepository.save(new Categoria("Cultural", "Eventos culturais e de integração"));
         }
 
-        // Vinculação do aluno à Liga
-        MembroLiga membro = new MembroLiga();
+        // Vinculação do aluno à EntidadeEstudantil
+        MembroEntidade membro = new MembroEntidade();
 
         membro.setAluno(aluno);
-        membro.setLiga(liga);
+        membro.setEntidade(entidade);
         membro.setCargo(presidente);
         membro.setStatus(StatusMembro.ATIVO);
 
-        membroLigaRepository.save(membro);
+        membroEntidadeRepository.save(membro);
     }
 }

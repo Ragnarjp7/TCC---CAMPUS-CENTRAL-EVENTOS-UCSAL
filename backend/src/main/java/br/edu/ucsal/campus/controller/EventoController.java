@@ -105,7 +105,7 @@ public class EventoController {
 
     // RF31/RF33 - Eventos disponíveis (aprovados e não encerrados), abertos a visitantes.
     // Todos os filtros são opcionais e podem ser combinados:
-    // busca (título, descrição, local ou liga), categoriaId, modalidade e período (inicio/fim).
+    // busca (título, descrição, local ou entidade), categoriaId, modalidade e período (inicio/fim).
     @GetMapping("/publicos")
     public ResponseEntity<DTOPagina<DTOEventoResponse>> listarPublicos(
             @RequestParam(required = false) String busca,
@@ -130,7 +130,7 @@ public class EventoController {
         );
     }
 
-    // RF27 - Cadastrar evento (presidência/orientador da liga, professor, coordenador, CAEX ou ADMIN).
+    // RF27 - Cadastrar evento (presidência/orientador da entidade, professor, coordenador, CAEX ou ADMIN).
     // Eventos de CAEX/ADMIN já nascem aprovados; os demais entram na fila de análise do CAEX.
     @PostMapping
     public ResponseEntity<DTOEventoAnaliseResponse> criar(

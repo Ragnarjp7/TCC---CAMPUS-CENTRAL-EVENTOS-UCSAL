@@ -66,7 +66,7 @@ public class PublicacaoController {
         );
     }
 
-    // Publicações do usuário e de suas ligas
+    // Publicações do usuário e de suas entidades
     @GetMapping("/minhas")
     public ResponseEntity<Page<DTOPublicacaoResponse>> listarMinhas(
             @AuthenticationPrincipal UsuarioAutenticado usuario,

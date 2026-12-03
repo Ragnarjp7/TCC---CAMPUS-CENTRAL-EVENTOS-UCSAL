@@ -6,7 +6,9 @@ import type { RootStackParamList, TabParamList } from "./types";
 
 import SplashScreen from "@/features/onboarding/screens/SplashScreen";
 import LoginScreen from "@/features/auth/screens/LoginScreen";
+import SecurityScreen from "@/features/auth/screens/SecurityScreen";
 import ProfileScreen from "@/features/profile/screens/ProfileScreen";
+import EditProfileScreen from "@/features/profile/screens/EditProfileScreen";
 import HomeScreen from "@/features/feed/screens/HomeScreen";
 import EventDetailScreen from "@/features/events/screens/EventDetailScreen";
 import CreateEventScreen from "@/features/events/screens/CreateEventScreen";
@@ -42,6 +44,8 @@ export default function RootNavigator() {
         <Stack.Screen name="Login" component={LoginScreen} options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="EventDetail" component={EventDetailScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="Menu" component={MenuScreen} options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="Security" component={SecurityScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="CreateEvent" component={CreateEventScreen} options={{ animation: "slide_from_bottom" }} />
         <Stack.Screen name="ConfirmSubmission" component={ConfirmSubmissionScreen} options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="Placeholder" component={PlaceholderScreen} options={({ route }) => ({ animation: "slide_from_right", headerShown: true, title: route.params.title })} />

@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
@@ -60,7 +61,7 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
 
     Optional<Publicacao> findByIdAndAtivaTrue(Long id);
 
-    // Publicações próprias e publicações das ligas
+    // Publicações próprias e publicações das entidades
     // nas quais o usuário possui vínculo ativo.
     @Query("""
             SELECT p
@@ -70,8 +71,8 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
                   p.autor.id = :usuarioId
                   OR EXISTS (
                       SELECT m.id
-                      FROM MembroLiga m
-                      WHERE m.liga.id = p.ligaAutora.id
+                      FROM MembroEntidade m
+                      WHERE m.entidade.id = p.entidadeAutora.id
                         AND m.aluno.usuario.id = :usuarioId
                         AND m.status = :statusAtivo
                   )
@@ -82,15 +83,6 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
             @Param("usuarioId") Long usuarioId,
             @Param("statusAtivo") StatusMembro statusAtivo,
             Pageable pageable);
-
-    // Recupera o curso vinculado ao coordenador.
-    @Query("""
-            SELECT c.id
-            FROM Curso c
-            WHERE c.coordenador.usuario.id = :usuarioId
-            """)
-    Optional<Long> buscarCursoIdDoCoordenador(
-            @Param("usuarioId") Long usuarioId);
 
     // Consulta administrativa geral, utilizada pelo CAEX.
     @Query("""
@@ -114,9 +106,9 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
             @Param("autorId") Long autorId,
             Pageable pageable);
 
-    // Consulta administrativa do coordenador.
+    // Consulta administrativa por curso (coordenação de um ou mais cursos).
     // Exibe publicações gerais de todos os autores
-    // e publicações específicas do seu próprio curso.
+    // e publicações específicas dos cursos informados.
     @Query("""
             SELECT p
             FROM Publicacao p
@@ -127,12 +119,8 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
               AND (:tipoAutor IS NULL OR p.tipoAutor = :tipoAutor)
               AND (:publico IS NULL OR p.publico = :publico)
               AND (
-                  (
-                      p.publico = :publicoGeral
-                  )
-                  OR (
-                      p.cursoDestino.id = :cursoId
-                  )
+                  p.publico = :publicoGeral
+                  OR p.cursoDestino.id IN :cursoIds
               )
               AND (:autorId IS NULL OR p.autor.id = :autorId)
             ORDER BY
@@ -148,7 +136,7 @@ public interface PublicacaoRepository extends JpaRepository<Publicacao, Long> {
             @Param("texto") String texto,
             @Param("tipoAutor") TipoAutorPublicacao tipoAutor,
             @Param("publico") PublicoPublicacao publico,
-            @Param("cursoId") Long cursoId,
+            @Param("cursoIds") Collection<Long> cursoIds,
             @Param("publicoGeral") PublicoPublicacao publicoGeral,
             @Param("tipoCoordenador") TipoAutorPublicacao tipoCoordenador,
             @Param("autorId") Long autorId,

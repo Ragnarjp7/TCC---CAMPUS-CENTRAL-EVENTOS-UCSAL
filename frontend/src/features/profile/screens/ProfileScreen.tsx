@@ -7,12 +7,14 @@ import { StateView } from "@/shared/components/StateView";
 import type { ViewState } from "@/shared/state/viewState";
 import type { TabScreenProps } from "@/navigation/types";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { can } from "@/features/auth/permissions";
 import { getRoleLabel } from "@/features/auth/roles";
 import { PostCard } from "@/features/feed/components/PostCard";
 import { EnrollmentCard } from "../components/EnrollmentCard";
 import { MemberCard } from "../components/MemberCard";
 import { ProfileHeader, type ProfileTab } from "../components/ProfileHeader";
 import { useGroupMembers, useGroupPosts, useMyEnrollments } from "../hooks/useProfile";
+import { useStudentProfile } from "../hooks/useStudentProfile";
 
 interface ListState<T> {
   items: T[];
@@ -54,13 +56,13 @@ function TabList<T extends { id: number }>({ testID, state, emptyMessage, render
   );
 }
 
-const NO_GROUP_MESSAGE = "Você ainda não faz parte de nenhuma liga, empresa júnior ou atlética.";
+const NO_GROUP_MESSAGE = "Você ainda não faz parte de nenhuma entidade, empresa júnior ou atlética.";
 
 export default function ProfileScreen({ navigation }: TabScreenProps<"Perfil">) {
   const { user, isRestoring } = useAuth();
   const [tab, setTab] = useState<ProfileTab>("Posts");
 
-  const groupIds = useMemo(() => user?.leagues.map((l) => l.leagueId) ?? [], [user]);
+  const groupIds = useMemo(() => user?.groups.map((l) => l.groupId) ?? [], [user]);
   const hasGroups = groupIds.length > 0;
   const ready = user !== null && !isRestoring;
 
@@ -68,6 +70,9 @@ export default function ProfileScreen({ navigation }: TabScreenProps<"Perfil">) 
   const posts = useGroupPosts(groupIds, ready && hasGroups && tab === "Posts");
   const members = useGroupMembers(groupIds, ready && hasGroups && tab === "Membros");
   const enrollments = useMyEnrollments(ready && tab === "Eventos");
+  // foto e descrição vêm de GET /alunos/me (só estudantes)
+  const student = useStudentProfile().data;
+  const canEdit = can(user, "profile:edit");
 
   if (!user) {
     return (
@@ -94,9 +99,13 @@ export default function ProfileScreen({ navigation }: TabScreenProps<"Perfil">) 
         name={user.name}
         handle={user.email.split("@")[0]}
         subtitle={getRoleLabel(user)}
+        photoUrl={student?.photoUrl}
+        bio={student?.bio}
+        courses={user.courses}
         tab={tab}
         onTabChange={setTab}
         onMenuPress={() => navigation.navigate("Menu")}
+        onEditPress={canEdit ? () => navigation.navigate("EditProfile") : undefined}
       />
 
       {tab === "Posts" &&

@@ -25,7 +25,7 @@ const Line = ({ Icon, text, testID }: { Icon: typeof Calendar; text: string; tes
 export const SubmissionCard = ({ submission: s, variant, actionLabel, onPress }: SubmissionCardProps) => {
   const id = `submission-card-${s.id}`;
   const schedule = formatEventSchedule(s.startsAt, s.endsAt);
-  const direction = [s.responsible.name, s.leagueName].filter(Boolean).join(" · ");
+  const direction = [s.responsible.name, s.groupName].filter(Boolean).join(" · ");
   const showNote = variant === "owner" && s.caexNote && s.status !== "AGUARDANDO_ANALISE";
 
   return (

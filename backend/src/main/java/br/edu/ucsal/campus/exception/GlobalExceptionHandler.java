@@ -7,6 +7,8 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Map;
@@ -31,6 +33,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> requisicaoInvalida(IllegalArgumentException ex) {
         return resposta(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    // @Valid: devolve a mensagem do primeiro campo inválido, no mesmo formato dos outros erros
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> campoInvalido(MethodArgumentNotValidException ex) {
+        String mensagem = ex.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(FieldError::getDefaultMessage)
+                .orElse("Dados inválidos");
+        return resposta(HttpStatus.BAD_REQUEST, mensagem);
     }
 
     // Ex.: status inexistente em /eventos/status/{status} ou id não numérico

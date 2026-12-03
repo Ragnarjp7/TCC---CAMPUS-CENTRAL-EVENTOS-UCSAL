@@ -1,14 +1,14 @@
 import type { GroupMember } from "../types";
 
-const LEAGUE = { groupId: 1, groupName: "Liga Acadêmica de Tecnologia" };
+const GROUP = { groupId: 1, groupName: "Liga Acadêmica de Tecnologia" };
 
 export const MEMBERS: GroupMember[] = [
-  { id: 1, name: "Cloves Neto", email: "cloves.neto@ucsal.edu.br", roleName: "Presidente", ...LEAGUE },
-  { id: 2, name: "Ana Silva", email: "ana.silva@ucsal.edu.br", roleName: "Vice-Presidente", ...LEAGUE },
-  { id: 3, name: "Cleber Pereira", email: "cleber.pereira@ucsal.edu.br", roleName: "Tesoureiro", ...LEAGUE },
-  { id: 4, name: "Marta Alves", email: "marta.alves@ucsal.edu.br", roleName: null, ...LEAGUE },
-  { id: 5, name: "Fernando Melo", email: "fernando.melo@ucsal.edu.br", roleName: null, ...LEAGUE },
-  { id: 6, name: "Juliana Costa", email: "juliana.costa@ucsal.edu.br", roleName: null, ...LEAGUE },
+  { id: 1, name: "Cloves Neto", email: "cloves.neto@ucsal.edu.br", roleName: "Presidente", ...GROUP },
+  { id: 2, name: "Ana Silva", email: "ana.silva@ucsal.edu.br", roleName: "Vice-Presidente", ...GROUP },
+  { id: 3, name: "Cleber Pereira", email: "cleber.pereira@ucsal.edu.br", roleName: "Tesoureiro", ...GROUP },
+  { id: 4, name: "Marta Alves", email: "marta.alves@ucsal.edu.br", roleName: null, ...GROUP },
+  { id: 5, name: "Fernando Melo", email: "fernando.melo@ucsal.edu.br", roleName: null, ...GROUP },
+  { id: 6, name: "Juliana Costa", email: "juliana.costa@ucsal.edu.br", roleName: null, ...GROUP },
 ];
 
 const daysAgo = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();

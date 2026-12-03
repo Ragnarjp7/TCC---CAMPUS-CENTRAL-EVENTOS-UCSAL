@@ -12,6 +12,8 @@ interface AuthContextValue {
   isRestoring: boolean;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Aplica dados já confirmados pelo backend (ex.: nome editado no perfil) sem apagar o cache. */
+  patchUser: (changes: Partial<Pick<AuthUser, "name">>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -72,7 +74,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateUser(null);
   }, [updateUser]);
 
-  const value = useMemo(() => ({ user, isRestoring, signIn, signOut }), [user, isRestoring, signIn, signOut]);
+  const patchUser = useCallback((changes: Partial<Pick<AuthUser, "name">>) => {
+    const current = userRef.current;
+    if (!current) return;
+    const next = { ...current, ...changes };
+    userRef.current = next;
+    setUser(next);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, isRestoring, signIn, signOut, patchUser }),
+    [user, isRestoring, signIn, signOut, patchUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

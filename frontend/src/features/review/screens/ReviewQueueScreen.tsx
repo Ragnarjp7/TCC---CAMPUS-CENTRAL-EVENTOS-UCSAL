@@ -45,7 +45,7 @@ const EMPTY_MESSAGE: Record<SubmissionKind, Record<Tab, string>> = {
   },
 };
 
-/** RF29 - Fila da CAEX: eventos e publicações enviados por ligas, professores e coordenadores, por situação. */
+/** RF29 - Fila da CAEX: eventos e publicações enviados por entidades, professores e coordenadores, por situação. */
 export default function ReviewQueueScreen({ navigation, route }: RootScreenProps<"ReviewQueue">) {
   const [kind, setKind] = useState<SubmissionKind>(route.params?.tab ?? "event");
   const [tab, setTab] = useState<Tab>("Pendentes");

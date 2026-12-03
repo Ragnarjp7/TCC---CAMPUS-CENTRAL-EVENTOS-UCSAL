@@ -1,7 +1,6 @@
-
 package br.edu.ucsal.campus.dto;
 
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Papel;
 import java.util.List;
@@ -12,15 +11,17 @@ public record DTOMeResponse(
         String nome,
         String email,
         Set<Papel> papeis,
-        List<DTOVinculoLigaResponse> ligas
+        List<DTOVinculoEntidadeResponse> entidades,
+        List<DTOCursoTag> cursos
 ) {
-    public static DTOMeResponse de(Usuario usuario, List<MembroLiga> vinculos) {
+    public static DTOMeResponse de(Usuario usuario, List<MembroEntidade> vinculos, List<DTOCursoTag> cursos) {
         return new DTOMeResponse(
                 usuario.getId(),
                 usuario.getNome(),
                 usuario.getEmail(),
                 Set.copyOf(usuario.getPapeis()),
-                vinculos.stream().map(DTOVinculoLigaResponse::de).toList()
+                vinculos.stream().map(DTOVinculoEntidadeResponse::de).toList(),
+                List.copyOf(cursos)
         );
     }
 }

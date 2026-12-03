@@ -127,7 +127,7 @@ public class CodigoPresencaService {
         }
     }
 
-    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da liga com REGISTRAR_PRESENCA
+    // CAEX/ADMIN, quem cadastrou o evento, o orientador ou membro da entidade com REGISTRAR_PRESENCA
     private void validarPermissao(
             Evento evento,
             UsuarioAutenticado usuario) {

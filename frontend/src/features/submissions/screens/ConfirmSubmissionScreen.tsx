@@ -6,7 +6,7 @@ import type { LucideIcon } from "lucide-react-native";
 import { Calendar, Check, CircleCheckBig, Clock, Eye, MapPin, MonitorPlay, Tag, Users, UserRound } from "lucide-react-native";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { can, isInstitutionalManager } from "@/features/auth/permissions";
-import { formatEventSchedule } from "@/features/events/dates";
+import { EventSchedule } from "@/features/events/dates";
 import { useEventCategories } from "@/features/events/hooks/useEventCategories";
 import { useSubmitEvent } from "@/features/events/hooks/useSubmissions";
 import { describeProposal, parseStoredProposal } from "@/features/events/proposal";
@@ -49,7 +49,7 @@ function EventConfirm({ navigation, body, eventId }: { navigation: Navigation; b
   const resubmit = eventId != null;
   // CAEX e administração cadastram eventos já aprovados (EventoService.criar)
   const direct = isInstitutionalManager(user) && !resubmit;
-  const schedule = formatEventSchedule(body.dataInicio, body.dataFim);
+  const schedule = EventSchedule.fromFields(body).describe();
   const proposal = parseStoredProposal(body.proposta);
   const sections = proposal ? describeProposal(proposal) : [];
   const category = categories.find((c) => c.id === body.categoriaId)?.name;

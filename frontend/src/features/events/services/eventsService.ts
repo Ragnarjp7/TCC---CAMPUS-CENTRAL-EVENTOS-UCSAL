@@ -4,38 +4,13 @@ import { ApiError } from "@/shared/api/errors";
 import { paginate } from "@/shared/api/types";
 import type { Page } from "@/shared/api/types";
 import { EVENT_CATEGORIES, EVENTS } from "../data/mock";
-import { EVENT_MONTHS, formatHour, parseLocalDateTime } from "../dates";
+import { toCampusEvent } from "../mappers/eventoMapper";
 import type { CampusEvent, CategoriaDTO, EventCategory, EventFilters, EventMode, EventoDTO } from "../types";
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Valor enviado em `modalidade`; o backend compara sem diferenciar maiúsculas. */
 const MODE_PARAM: Record<EventMode, string> = { Presenciais: "presencial", Online: "online" };
-
-export function toCampusEvent(dto: EventoDTO): CampusEvent {
-  const start = parseLocalDateTime(dto.dataInicio);
-  const end = parseLocalDateTime(dto.dataFim);
-
-  return {
-    id: dto.id,
-    day: start ? String(start.day).padStart(2, "0") : "--",
-    month: start ? EVENT_MONTHS[start.month - 1] : "JAN",
-    title: dto.titulo,
-    place: dto.local,
-    mode: dto.modalidade?.toLowerCase().includes("online") ? "Online" : "Presenciais",
-    organizer: dto.ligaNome ?? "UCSAL",
-    time: start && end ? `${formatHour(start.hour, start.minute)} às ${formatHour(end.hour, end.minute)}` : "",
-    description: dto.descricao,
-    capacity: dto.capacidade ?? undefined,
-    enrolled: dto.inscritos,
-    startsAt: dto.dataInicio,
-    endsAt: dto.dataFim,
-    categoryId: dto.categoriaId ?? undefined,
-    categoryName: dto.categoriaNome ?? undefined,
-    isEnrolled: dto.inscrito ?? undefined,
-    status: dto.status,
-  };
-}
 
 export interface EventsQuery extends EventFilters {
   page: number;

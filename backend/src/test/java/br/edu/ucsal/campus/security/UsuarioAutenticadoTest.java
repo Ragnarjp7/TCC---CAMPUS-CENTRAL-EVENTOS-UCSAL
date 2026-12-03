@@ -19,9 +19,9 @@ class UsuarioAutenticadoTest {
         assertThat(logado(1L, Papel.ALUNO).isGestaoInstitucional()).isFalse();
     }
 
-    // RF27: sem liga, cadastram evento professor, coordenador, CAEX e ADMIN (nunca aluno)
+    // RF27: sem entidade, cadastram evento professor, coordenador, CAEX e ADMIN (nunca aluno)
     @Test
-    void institucionaisPodemCriarEventoSemLiga() {
+    void institucionaisPodemCriarEventoSemEntidade() {
         assertThat(logado(1L, Papel.PROFESSOR).isInstitucional()).isTrue();
         assertThat(logado(1L, Papel.COORDENADOR).isInstitucional()).isTrue();
         assertThat(logado(1L, Papel.CAEX).isInstitucional()).isTrue();

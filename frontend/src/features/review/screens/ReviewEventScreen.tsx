@@ -21,7 +21,7 @@ import { Button } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps } from "@/navigation/types";
 import { StatusBadge } from "@/features/events/components/StatusBadge";
-import { formatDateTime, formatEventSchedule, parseLocalDateTime } from "@/features/events/dates";
+import { EventSchedule, formatDateTime } from "@/features/events/dates";
 import { useReviewDecision, useSubmission } from "@/features/events/hooks/useSubmissions";
 import { describeProposal, parseStoredProposal } from "@/features/events/proposal";
 import { EVENT_STATUS } from "@/features/events/status";
@@ -50,10 +50,6 @@ const DECISION_COPY: Record<ReviewDecision, DecisionCopy & { done: string }> = {
   },
 };
 
-const hasEnded = (s: EventSubmission) => {
-  const end = parseLocalDateTime(s.endsAt);
-  return end ? new Date(end.year, end.month - 1, end.day, end.hour, end.minute).getTime() < Date.now() : false;
-};
 
 // ---------- Blocos ----------
 
@@ -117,10 +113,11 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
     );
   }
 
-  const schedule = formatEventSchedule(s.startsAt, s.endsAt);
+  const eventSchedule = EventSchedule.fromIso(s.startsAt, s.endsAt);
+  const schedule = eventSchedule.describe();
   const proposal = parseStoredProposal(s.proposal);
   const sections = proposal ? describeProposal(proposal) : [];
-  const ended = hasEnded(s);
+  const ended = eventSchedule.hasEnded();
   const canDecide = canReview && s.status === "AGUARDANDO_ANALISE";
 
   const decide = (choice: ReviewDecision, note: string) =>
@@ -193,7 +190,7 @@ export default function ReviewEventScreen({ navigation, route }: RootScreenProps
               <Text className="text-sm font-semibold text-slate-800">{s.responsible.name}</Text>
               {s.responsible.email && <Text className="text-xs text-slate-500">{s.responsible.email}</Text>}
               <Text className="text-xs text-slate-400">
-                {s.leagueName ? `Pela ${s.leagueName}` : "Evento institucional (professor ou coordenador)"}
+                {s.groupName ? `Pela ${s.groupName}` : "Evento institucional (professor ou coordenador)"}
               </Text>
               {proposal?.isEntidade === "sim" && proposal.presidenteNome.trim() !== "" && (
                 <Text className="text-xs text-slate-400">Presidente da entidade: {proposal.presidenteNome.trim()}</Text>

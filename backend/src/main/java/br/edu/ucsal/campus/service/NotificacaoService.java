@@ -1,12 +1,12 @@
 package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.model.Evento;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.Notificacao;
 import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
+import br.edu.ucsal.campus.repository.MembroEntidadeRepository;
 import br.edu.ucsal.campus.repository.NotificacaoRepository;
 import br.edu.ucsal.campus.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
@@ -24,37 +24,37 @@ public class NotificacaoService {
     private static final int TAMANHO_MAXIMO_MENSAGEM = 1000;
 
     private final NotificacaoRepository notificacaoRepository;
-    private final MembroLigaRepository membroLigaRepository;
+    private final MembroEntidadeRepository membroEntidadeRepository;
     private final UsuarioRepository usuarioRepository;
 
     public NotificacaoService(
             NotificacaoRepository notificacaoRepository,
-            MembroLigaRepository membroLigaRepository,
+            MembroEntidadeRepository membroEntidadeRepository,
             UsuarioRepository usuarioRepository) {
         this.notificacaoRepository = notificacaoRepository;
-        this.membroLigaRepository = membroLigaRepository;
+        this.membroEntidadeRepository = membroEntidadeRepository;
         this.usuarioRepository = usuarioRepository;
     }
 
     @Transactional
-    public void notificarLiga(Evento evento, String mensagem) {
+    public void notificarEntidade(Evento evento, String mensagem) {
 
-        if (evento.getLiga() == null) {
+        if (evento.getEntidade() == null) {
             return;
         }
 
-        notificar(membrosAtivosDaLiga(evento), evento, mensagem);
+        notificar(membrosAtivosDaEntidade(evento), evento, mensagem);
     }
 
-    // Avisa quem responde pelo evento: os membros ativos da liga e quem o criou
-    // (professor ou coordenador sem liga também recebe), sem repetir ninguém.
+    // Avisa quem responde pelo evento: os membros ativos da entidade e quem o criou
+    // (professor ou coordenador sem entidade também recebe), sem repetir ninguém.
     @Transactional
     public void notificarResponsaveis(Evento evento, String mensagem) {
 
         Map<Long, Usuario> destinatarios = new LinkedHashMap<>();
 
-        if (evento.getLiga() != null) {
-            for (Usuario u : membrosAtivosDaLiga(evento)) {
+        if (evento.getEntidade() != null) {
+            for (Usuario u : membrosAtivosDaEntidade(evento)) {
                 destinatarios.putIfAbsent(u.getId(), u);
             }
         }
@@ -72,8 +72,8 @@ public class NotificacaoService {
         notificar(usuarioRepository.buscarAtivosPorPapel(Papel.CAEX), evento, mensagem);
     }
 
-    private List<Usuario> membrosAtivosDaLiga(Evento evento) {
-        return membroLigaRepository.findByLigaId(evento.getLiga().getId())
+    private List<Usuario> membrosAtivosDaEntidade(Evento evento) {
+        return membroEntidadeRepository.findByEntidadeId(evento.getEntidade().getId())
                 .stream()
                 .filter(m -> m.getStatus() == StatusMembro.ATIVO)
                 .map(m -> m.getAluno().getUsuario())

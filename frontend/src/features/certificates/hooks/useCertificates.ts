@@ -5,9 +5,8 @@ import { resolveViewState } from "@/shared/state/viewState";
 import { fetchCertificates } from "../services/certificatesService";
 import type { Certificate } from "../types";
 
-/** Eventos mais recentes primeiro. */
-const newestFirst = (items: Certificate[]) =>
-  [...items].sort((a, b) => new Date(b.dataEvento).getTime() - new Date(a.dataEvento).getTime());
+/** Eventos mais recentes primeiro (datas ISO comparam como texto, sem depender do parser de Date). */
+const newestFirst = (items: Certificate[]) => [...items].sort((a, b) => b.dataEvento.localeCompare(a.dataEvento));
 
 export function useCertificates(enabled: boolean) {
   const query = useQuery({

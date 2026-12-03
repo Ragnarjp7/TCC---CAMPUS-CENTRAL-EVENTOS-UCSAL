@@ -2,13 +2,14 @@ package br.edu.ucsal.campus;
 
 import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.Cargo;
-import br.edu.ucsal.campus.model.Liga;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.Curso;
+import br.edu.ucsal.campus.model.EntidadeEstudantil;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.Professor;
 import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Papel;
 import br.edu.ucsal.campus.model.enums.Permissao;
-import br.edu.ucsal.campus.model.enums.StatusLiga;
+import br.edu.ucsal.campus.model.enums.StatusEntidade;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
@@ -37,11 +38,22 @@ public final class Fixtures {
         return usuario;
     }
 
-    public static Liga liga(Long id) {
-        Liga liga = comId(new Liga(), id);
-        liga.setNome("Liga " + id);
-        liga.setStatus(StatusLiga.APROVADA);
-        return liga;
+    public static EntidadeEstudantil entidade(Long id) {
+        EntidadeEstudantil entidade = comId(new EntidadeEstudantil(), id);
+        entidade.setNome("Entidade " + id);
+        entidade.setStatus(StatusEntidade.APROVADA);
+        return entidade;
+    }
+
+    public static Curso curso(Long id) {
+        Curso curso = comId(new Curso("Curso " + id), id);
+        return curso;
+    }
+
+    public static EntidadeEstudantil entidadeDoCurso(Long id, Curso curso) {
+        EntidadeEstudantil entidade = entidade(id);
+        entidade.setCurso(curso);
+        return entidade;
     }
 
     public static Professor professor(Long usuarioId) {
@@ -50,25 +62,25 @@ public final class Fixtures {
         return professor;
     }
 
-    public static Cargo cargo(Long id, Liga liga, String nome, Permissao... permissoes) {
+    public static Cargo cargo(Long id, EntidadeEstudantil entidade, String nome, Permissao... permissoes) {
         Cargo cargo = comId(new Cargo(), id);
-        cargo.setLiga(liga);
+        cargo.setEntidade(entidade);
         cargo.setNome(nome);
         cargo.setPermissoes(Set.of(permissoes));
         return cargo;
     }
 
-    public static Cargo presidencia(Long id, Liga liga) {
-        return comId(Cargo.presidenciaDe(liga), id);
+    public static Cargo presidencia(Long id, EntidadeEstudantil entidade) {
+        return comId(Cargo.presidenciaDe(entidade), id);
     }
 
-    public static MembroLiga membro(Long id, Long usuarioId, Liga liga, Cargo cargo) {
+    public static MembroEntidade membro(Long id, Long usuarioId, EntidadeEstudantil entidade, Cargo cargo) {
         Aluno aluno = comId(new Aluno(), usuarioId);
         aluno.setUsuario(usuario(usuarioId));
 
-        MembroLiga membro = comId(new MembroLiga(), id);
+        MembroEntidade membro = comId(new MembroEntidade(), id);
         membro.setAluno(aluno);
-        membro.setLiga(liga);
+        membro.setEntidade(entidade);
         membro.setCargo(cargo);
         membro.setStatus(StatusMembro.ATIVO);
         return membro;

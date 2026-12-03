@@ -6,7 +6,7 @@ import { CalendarPlus, Check, MessageSquareWarning, Newspaper } from "lucide-rea
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps, SubmissionKind } from "@/navigation/types";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { can, isInstitutional, leaguesWith } from "@/features/auth/permissions";
+import { can, isInstitutional, groupsWith } from "@/features/auth/permissions";
 import { getErrorMessage } from "@/shared/api/errors";
 import { StateView } from "@/shared/components/StateView";
 import { ErrorText, FormField, ImagePickerField, Label, OptionGroup } from "@/shared/components/form";
@@ -33,9 +33,9 @@ import {
   maskPhone,
   maskTime,
   proposalFromSubmission,
-  toEventoRequest,
   validateProposal,
 } from "../proposal";
+import { toEventoRequest } from "../mappers/eventoRequestMapper";
 import type { EventProposal, ProposalErrors, ProposalField, YesNo } from "../proposal";
 import { useEventCategories } from "../hooks/useEventCategories";
 import { useSubmission } from "../hooks/useSubmissions";
@@ -61,7 +61,7 @@ const FIELD_SECTION: Partial<Record<ProposalField, SectionId>> = {
 };
 
 const PROPONENTE_FIELDS: ProposalField[] = [
-  "nome", "cpf", "email", "telefone", "lattes", "miniCurriculo", "isEntidade", "ligaId", "entidade",
+  "nome", "cpf", "email", "telefone", "lattes", "miniCurriculo", "isEntidade", "entidadeId", "entidade",
   "presidenteNome", "presidenteEmail", "presidenteTelefone", "presidenteCpf",
 ];
 
@@ -260,21 +260,21 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   const { user } = useAuth();
   const categories = useEventCategories();
 
-  // RF27: estudante só cria pela liga em que preside (cargo com CRIAR_EVENTO);
-  // professor e coordenador podem criar sem liga.
+  // RF27: estudante só cria pela entidade em que preside (cargo com CRIAR_EVENTO);
+  // professor e coordenador podem criar sem entidade.
   const institutional = isInstitutional(user);
-  const leagues = leaguesWith(user, "CRIAR_EVENTO");
-  const requiresLeague = !institutional;
-  // No reenvio a liga do evento não muda
-  const leagueLocked = editing !== null;
+  const groups = groupsWith(user, "CRIAR_EVENTO");
+  const requiresGroup = !institutional;
+  // No reenvio a entidade do evento não muda
+  const groupLocked = editing !== null;
 
   const [form, setForm] = useState<EventProposal>(() => {
     const prefill: Partial<EventProposal> = { nome: user?.name ?? "", email: user?.email ?? "" };
     if (editing) return proposalFromSubmission(editing, prefill);
-    if (requiresLeague) {
-      // Evento de estudante é sempre de uma entidade (a liga); com uma liga só, já vem escolhida
-      const only = leagues.length === 1 ? leagues[0] : null;
-      Object.assign(prefill, { isEntidade: "sim", ligaId: only?.leagueId ?? null, entidade: only?.leagueName ?? "" });
+    if (requiresGroup) {
+      // Evento de estudante é sempre de uma entidade (a entidade); com uma entidade só, já vem escolhida
+      const only = groups.length === 1 ? groups[0] : null;
+      Object.assign(prefill, { isEntidade: "sim", entidadeId: only?.groupId ?? null, entidade: only?.groupName ?? "" });
     }
     return emptyProposal(prefill);
   });
@@ -282,8 +282,8 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const sectionY = useRef<Partial<Record<SectionId, number>>>({});
 
-  const mustPickLeague = requiresLeague && !leagueLocked;
-  const rules = useMemo(() => ({ requiresLeague: mustPickLeague }), [mustPickLeague]);
+  const mustPickGroup = requiresGroup && !groupLocked;
+  const rules = useMemo(() => ({ requiresGroup: mustPickGroup }), [mustPickGroup]);
   const errors: ProposalErrors = useMemo(
     () => (submitted ? validateProposal(form, rules) : {}),
     [submitted, form, rules],
@@ -302,14 +302,14 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   const toggleRecurso = (r: string) =>
     set("recursos", form.recursos.includes(r) ? form.recursos.filter((x) => x !== r) : [...form.recursos, r]);
 
-  const selectLeague = (id: string) => {
-    const league = leagues.find((l) => String(l.leagueId) === id);
-    if (league) setForm((prev) => ({ ...prev, ligaId: league.leagueId, entidade: league.leagueName }));
+  const selectGroup = (id: string) => {
+    const group = groups.find((l) => String(l.groupId) === id);
+    if (group) setForm((prev) => ({ ...prev, entidadeId: group.groupId, entidade: group.groupName }));
   };
 
   const setIsEntidade = (v: YesNo) =>
-    // ao dizer que não é de entidade, o evento deixa de ser vinculado a uma liga
-    setForm((prev) => ({ ...prev, isEntidade: v, ...(v === "nao" && { ligaId: null }) }));
+    // ao dizer que não é de entidade, o evento deixa de ser vinculado a uma entidade
+    setForm((prev) => ({ ...prev, isEntidade: v, ...(v === "nao" && { entidadeId: null }) }));
 
   const measure = (id: SectionId, y: number) => {
     sectionY.current[id] = y;
@@ -345,7 +345,7 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
   };
 
   const needsEspacoDetalhe = form.espaco === "Laboratório (especificar)" || form.espaco === "Outro";
-  const leagueOptions = leagues.map((l) => ({ value: String(l.leagueId), label: l.leagueName }));
+  const groupOptions = groups.map((l) => ({ value: String(l.groupId), label: l.groupName }));
   const categoryOptions = categories.map((c) => ({ value: String(c.id), label: c.name }));
 
   return (
@@ -411,8 +411,8 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
             />
             <FormField testID="proposal-mini-curriculo" label="Mini currículo" required placeholder="Formação, atuação e experiências relevantes" multiline {...bind("miniCurriculo")} />
 
-            {/* Estudante: o evento é sempre da liga que ele preside, então a pergunta não se aplica */}
-            {!requiresLeague && (
+            {/* Estudante: o evento é sempre da entidade que ele preside, então a pergunta não se aplica */}
+            {!requiresGroup && (
               <OptionGroup
                 testID="proposal-is-entidade"
                 label="É um evento de alguma entidade estudantil? (Ligas, Atléticas, DAs, CAs, DCE)"
@@ -421,30 +421,30 @@ function ProposalForm({ navigation, editing, kindSwitch }: ProposalFormProps) {
                 options={YES_NO}
                 value={form.isEntidade}
                 error={errors.isEntidade}
-                onChange={(v) => (leagueLocked ? undefined : setIsEntidade(v))}
+                onChange={(v) => (groupLocked ? undefined : setIsEntidade(v))}
               />
             )}
 
             {form.isEntidade === "sim" && (
               <View className="gap-4 rounded-xl border border-dashed border-slate-200 p-3.5">
-                {leagueLocked ? (
+                {groupLocked ? (
                   <View testID="proposal-entidade-fixa" className="gap-1.5">
                     <Label text="Entidade responsável" />
-                    <Text className="text-sm font-semibold text-slate-600">{editing?.leagueName ?? form.entidade}</Text>
+                    <Text className="text-sm font-semibold text-slate-600">{editing?.groupName ?? form.entidade}</Text>
                   </View>
-                ) : requiresLeague ? (
-                  leagueOptions.length > 0 ? (
+                ) : requiresGroup ? (
+                  groupOptions.length > 0 ? (
                     <OptionGroup
-                      testID="proposal-liga"
-                      label="Liga responsável pelo evento"
+                      testID="proposal-entidade"
+                      label="Entidade responsável pelo evento"
                       required
-                      options={leagueOptions}
-                      value={form.ligaId != null ? String(form.ligaId) : null}
-                      error={errors.ligaId}
-                      onChange={selectLeague}
+                      options={groupOptions}
+                      value={form.entidadeId != null ? String(form.entidadeId) : null}
+                      error={errors.entidadeId}
+                      onChange={selectGroup}
                     />
                   ) : (
-                    <ErrorText message="Seu cargo não permite cadastrar eventos por nenhuma liga." />
+                    <ErrorText message="Seu cargo não permite cadastrar eventos por nenhuma entidade." />
                   )
                 ) : (
                   <FormField

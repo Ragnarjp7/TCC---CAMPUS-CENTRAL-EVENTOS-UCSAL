@@ -20,7 +20,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "O Campus UCSAL usa suas fotos para você adicionar imagens a eventos e publicações.",
+          "photosPermission": "O Campus UCSAL usa suas fotos para você adicionar imagens a eventos e publicações e escolher sua foto de perfil.",
           "cameraPermission": false
         }
       ]
