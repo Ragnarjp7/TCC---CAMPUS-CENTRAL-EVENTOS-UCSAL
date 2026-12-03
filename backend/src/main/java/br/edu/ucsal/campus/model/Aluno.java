@@ -34,6 +34,15 @@ public class Aluno {
 
     public Aluno() {}
 
+    /** Só alunos com o curso em andamento assumem responsabilidades (liderança, vínculos). */
+    public boolean isCursando() {
+        return situacao == SituacaoAcademica.EM_ANDAMENTO;
+    }
+
+    public boolean pertenceAoCurso(Curso outro) {
+        return curso != null && outro != null && curso.getId().equals(outro.getId());
+    }
+
     public Long getId() { return id; }
     public Usuario getUsuario() { return usuario; }
     public void setUsuario(Usuario usuario) { this.usuario = usuario; }

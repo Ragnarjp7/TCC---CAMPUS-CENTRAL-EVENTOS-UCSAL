@@ -2,9 +2,9 @@ package br.edu.ucsal.campus.controller;
 
 import br.edu.ucsal.campus.dto.DTOCargoRequest;
 import br.edu.ucsal.campus.dto.DTOCargoResponse;
-import br.edu.ucsal.campus.dto.DTOMembroLigaResponse;
+import br.edu.ucsal.campus.dto.DTOMembroEntidadeResponse;
 import br.edu.ucsal.campus.model.Cargo;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 import br.edu.ucsal.campus.service.CargoService;
 
@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/ligas/{ligaId}/cargos")
+@RequestMapping("/entidades/{entidadeId}/cargos")
 public class CargoController {
 
     private final CargoService cargoService;
@@ -25,12 +25,12 @@ public class CargoController {
         this.cargoService = cargoService;
     }
 
-    // Lista os cargos de uma liga
+    // Lista os cargos de uma entidade
     @GetMapping
     public ResponseEntity<List<DTOCargoResponse>> listar(
-            @PathVariable Long ligaId) {
+            @PathVariable Long entidadeId) {
 
-        List<DTOCargoResponse> cargos = cargoService.listar(ligaId)
+        List<DTOCargoResponse> cargos = cargoService.listar(entidadeId)
                 .stream()
                 .map(DTOCargoResponse::de)
                 .toList();
@@ -41,12 +41,12 @@ public class CargoController {
     // Cria um cargo
     @PostMapping
     public ResponseEntity<DTOCargoResponse> criar(
-            @PathVariable Long ligaId,
+            @PathVariable Long entidadeId,
             @RequestBody DTOCargoRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
         Cargo cargo = cargoService.criar(
-                ligaId, request, usuario);
+                entidadeId, request, usuario);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -56,13 +56,13 @@ public class CargoController {
     // Edita um cargo
     @PutMapping("/{cargoId}")
     public ResponseEntity<DTOCargoResponse> atualizar(
-            @PathVariable Long ligaId,
+            @PathVariable Long entidadeId,
             @PathVariable Long cargoId,
             @RequestBody DTOCargoRequest request,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
         Cargo cargo = cargoService.atualizar(
-                ligaId, cargoId, request, usuario);
+                entidadeId, cargoId, request, usuario);
 
         return ResponseEntity.ok(DTOCargoResponse.de(cargo));
     }
@@ -70,26 +70,26 @@ public class CargoController {
     // Exclui um cargo sem membros vinculados
     @DeleteMapping("/{cargoId}")
     public ResponseEntity<Void> excluir(
-            @PathVariable Long ligaId,
+            @PathVariable Long entidadeId,
             @PathVariable Long cargoId,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        cargoService.excluir(ligaId, cargoId, usuario);
+        cargoService.excluir(entidadeId, cargoId, usuario);
 
         return ResponseEntity.noContent().build();
     }
 
-    // Atribui um cargo a um membro da liga
+    // Atribui um cargo a um membro da entidade
     @PutMapping("/{membroId}/membros/cargo/{cargoId}")
-    public ResponseEntity<DTOMembroLigaResponse> atribuirCargo(
-            @PathVariable Long ligaId,
+    public ResponseEntity<DTOMembroEntidadeResponse> atribuirCargo(
+            @PathVariable Long entidadeId,
             @PathVariable Long membroId,
             @PathVariable Long cargoId,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        MembroLiga membro = cargoService.atribuirCargo(
-                ligaId, membroId, cargoId, usuario);
+        MembroEntidade membro = cargoService.atribuirCargo(
+                entidadeId, membroId, cargoId, usuario);
 
-        return ResponseEntity.ok(DTOMembroLigaResponse.de(membro));
+        return ResponseEntity.ok(DTOMembroEntidadeResponse.de(membro));
     }
 }

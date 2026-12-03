@@ -9,7 +9,7 @@ interface MemberCardProps {
 }
 
 export const MemberCard = ({ member, showGroup = false }: MemberCardProps) => {
-  const role = member.roleName ?? "Ligante";
+  const role = member.roleName ?? "Membro";
   return (
     <View testID={`member-card-${member.id}`} className="flex-row items-center gap-3 rounded-2xl bg-white p-4 shadow-sm">
       <ImgSlot testID={`member-card-${member.id}-avatar`} className="size-10 rounded-full" />

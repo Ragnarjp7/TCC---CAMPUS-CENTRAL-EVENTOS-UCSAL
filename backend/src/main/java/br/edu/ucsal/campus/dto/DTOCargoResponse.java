@@ -8,14 +8,14 @@ import java.util.Set;
 public record DTOCargoResponse(
         Long id,
         String nome,
-        Long ligaId,
+        Long entidadeId,
         Set<Permissao> permissoes
 ) {
     public static DTOCargoResponse de(Cargo cargo) {
         return new DTOCargoResponse( 
                 cargo.getId(),
                 cargo.getNome(),
-                cargo.getLiga().getId(),
+                cargo.getEntidade().getId(),
                 Set.copyOf(cargo.getPermissoes())
         );
     }

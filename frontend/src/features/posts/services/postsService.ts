@@ -10,13 +10,12 @@
  */
 import type { AuthUser } from "@/features/auth/types";
 import type { Post, PostCategory } from "@/features/feed/types";
-import { pushNotification, REVIEWERS } from "@/features/notifications/localNotifications";
-import type { ReviewDecision } from "@/features/events/types";
+import { pushNotification } from "@/features/notifications/localNotifications";
+import type { ReviewDecision } from "@/features/review/types";
 import { ApiError } from "@/shared/api/errors";
 import seed from "../data/posts.json";
 import type { PostDraft, PostSeedJSON, PostStatus, PostSubmission } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -34,8 +33,8 @@ const fromSeed = (p: PostSeedJSON): PostSubmission => ({
   category: p.categoria,
   visibility: p.visibilidade,
   imageUrl: null,
-  leagueId: p.ligaId,
-  leagueName: p.ligaNome,
+  groupId: p.entidadeId,
+  groupName: p.entidadeNome,
   author: { name: p.autorNome, email: p.autorEmail },
   status: p.status,
   caexNote: p.observacaoCaex,
@@ -61,27 +60,27 @@ function find(id: number): PostSubmission {
 /** Como a publicação aparece no feed (PostCard). */
 export const toFeedPost = (p: PostSubmission): Post => ({
   id: p.id,
-  author: p.leagueName ?? p.author.name,
+  author: p.groupName ?? p.author.name,
   category: p.category,
   createdAt: p.publishedAt ?? p.submittedAt,
   title: p.title,
   body: p.body,
   imageUrl: p.imageUrl,
   visibility: p.visibility,
-  leagueId: p.leagueId,
+  groupId: p.groupId,
 });
 
 /** Prévia de um rascunho no mesmo formato do feed. */
 export const draftToFeedPost = (d: PostDraft, user: AuthUser | null): Post => ({
   id: 0,
-  author: d.ligaNome ?? user?.name ?? "Você",
+  author: d.entidadeNome ?? user?.name ?? "Você",
   category: d.categoria ?? "Acadêmico",
   createdAt: nowIso(),
   title: d.titulo.trim(),
   body: d.conteudo.trim(),
   imageUrl: d.imagem,
   visibility: d.visibilidade,
-  leagueId: d.ligaId,
+  groupId: d.entidadeId,
 });
 
 // ---------- Consultas ----------
@@ -101,7 +100,7 @@ export async function fetchFeedPosts({ search, category, includePrivate }: FeedP
     .filter((p) => p.status === "APROVADO")
     .filter((p) => includePrivate || p.visibility === "public")
     .filter((p) => category === null || p.category === category)
-    .filter((p) => term === "" || `${p.title} ${p.body} ${p.leagueName ?? p.author.name}`.toLowerCase().includes(term))
+    .filter((p) => term === "" || `${p.title} ${p.body} ${p.groupName ?? p.author.name}`.toLowerCase().includes(term))
     .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? ""))
     .map(toFeedPost);
 }
@@ -145,8 +144,8 @@ export async function createPost(draft: PostDraft, author: AuthUser, { autoAppro
     category: draft.categoria as PostCategory,
     visibility: draft.visibilidade,
     imageUrl: draft.imagem,
-    leagueId: draft.ligaId,
-    leagueName: draft.ligaNome,
+    groupId: draft.entidadeId,
+    groupName: draft.entidadeNome,
     author: { name: author.name, email: author.email },
     status: autoApprove ? "APROVADO" : "AGUARDANDO_ANALISE",
     caexNote: null,
@@ -208,12 +207,12 @@ export async function decidePost(id: number, decision: ReviewDecision, note: str
 
 function notifyReviewers(p: PostSubmission, resubmitted: boolean) {
   pushNotification({
-    destinatarioPapeis: REVIEWERS,
+    destinatarioPoder: "ANALISAR_EVENTOS",
     tipo: "PUBLICACAO",
     publicacaoId: p.id,
     mensagem: resubmitted
       ? `Publicação reenviada com ajustes: "${p.title}".`
       : `Nova publicação aguardando análise: "${p.title}".`,
-    descricao: `Enviada por ${p.leagueName ?? p.author.name}.`,
+    descricao: `Enviada por ${p.groupName ?? p.author.name}.`,
   });
 }

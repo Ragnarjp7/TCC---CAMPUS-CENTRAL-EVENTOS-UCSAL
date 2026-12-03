@@ -1,10 +1,11 @@
-import { Alert } from "react-native";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getErrorMessage } from "@/shared/api/errors";
+import { showDialog } from "@/shared/components/dialog";
+import { profileKeys } from "@/features/profile/queryKeys";
 import { cancelEnrollment, enrollInEvent } from "../services/eventsService";
 import type { CampusEvent } from "../types";
-import { eventDetailKey } from "./useEvent";
+import { eventKeys } from "../queryKeys";
 
 type EnrollmentAction = "enroll" | "cancel";
 
@@ -12,7 +13,7 @@ type EnrollmentAction = "enroll" | "cancel";
 export function useEnrollment(eventId: number) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const detailKey = eventDetailKey(eventId, user?.id ?? null);
+  const detailKey = eventKeys.detail(eventId, user?.id ?? null);
 
   const mutation = useMutation({
     mutationFn: (action: EnrollmentAction) =>
@@ -29,11 +30,11 @@ export function useEnrollment(eventId: number) {
           : current,
       );
       void queryClient.invalidateQueries({ queryKey: detailKey });
-      void queryClient.invalidateQueries({ queryKey: ["events", "feed"] });
-      void queryClient.invalidateQueries({ queryKey: ["profile", "enrollments"] });
+      void queryClient.invalidateQueries({ queryKey: eventKeys.feeds });
+      void queryClient.invalidateQueries({ queryKey: profileKeys.enrollments });
     },
     onError: (error, action) => {
-      Alert.alert(
+      showDialog(
         action === "enroll" ? "Não foi possível se inscrever" : "Não foi possível cancelar a inscrição",
         getErrorMessage(error),
       );

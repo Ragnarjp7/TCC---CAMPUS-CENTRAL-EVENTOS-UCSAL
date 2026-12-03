@@ -33,10 +33,10 @@ public class Publicacao {
     @JoinColumn(name = "autor_id", nullable = false)
     private Usuario autor;
 
-    // Preenchido quando a publicação pertence a uma liga.
+    // Preenchido quando a publicação pertence a uma entidade.
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "liga_autora_id")
-    private Liga ligaAutora;
+    @JoinColumn(name = "entidade_autora_id")
+    private EntidadeEstudantil entidadeAutora;
 
     // Preenchido quando o público é específico.
     @ManyToOne(fetch = FetchType.LAZY)
@@ -99,16 +99,24 @@ public class Publicacao {
         return autor;
     }
 
+    public boolean isDoAutor(Long usuarioId) {
+        return autor != null && autor.getId().equals(usuarioId);
+    }
+
+    public boolean isDaEntidade() {
+        return tipoAutor == TipoAutorPublicacao.ENTIDADE;
+    }
+
     public void setAutor(Usuario autor) {
         this.autor = autor;
     }
 
-    public Liga getLigaAutora() {
-        return ligaAutora;
+    public EntidadeEstudantil getEntidadeAutora() {
+        return entidadeAutora;
     }
 
-    public void setLigaAutora(Liga ligaAutora) {
-        this.ligaAutora = ligaAutora;
+    public void setEntidadeAutora(EntidadeEstudantil entidadeAutora) {
+        this.entidadeAutora = entidadeAutora;
     }
 
     public Curso getCursoDestino() {

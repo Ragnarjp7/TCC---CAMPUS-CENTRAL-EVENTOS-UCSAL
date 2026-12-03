@@ -14,20 +14,20 @@ const PAPEL_PRIORITY: Papel[] = ["ADMIN", "CAEX", "CEPRO", "COORDENADOR", "PROFE
 
 /**
  * Texto curto da função do usuário no app.
- * Papéis institucionais têm prioridade; para estudantes, mostra o cargo na liga
- * (ex.: "Presidente · Liga Acadêmica de Tecnologia"), "Ligante" ou "Estudante".
+ * Papéis institucionais têm prioridade; para estudantes, mostra o cargo na entidade
+ * (ex.: "Presidente · Liga Acadêmica de Tecnologia"), "Membro" ou "Estudante".
  */
 export function getRoleLabel(user: AuthUser): string {
   const papel = PAPEL_PRIORITY.find((p) => user.papeis.includes(p));
   if (papel) return PAPEL_LABELS[papel];
 
-  const withRole = user.leagues.filter((l) => l.roleName);
+  const withRole = user.groups.filter((l) => l.roleName);
   if (withRole.length > 0) {
     const [first] = withRole;
     const extra = withRole.length > 1 ? ` +${withRole.length - 1}` : "";
-    return `${first.roleName} · ${first.leagueName}${extra}`;
+    return `${first.roleName} · ${first.groupName}${extra}`;
   }
 
-  if (user.leagues.length > 0) return `Ligante · ${user.leagues[0].leagueName}`;
+  if (user.groups.length > 0) return `Membro · ${user.groups[0].groupName}`;
   return PAPEL_LABELS.ALUNO;
 }

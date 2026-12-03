@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { LucideIcon } from "lucide-react-native";
 import { Calendar, Check, CircleCheckBig, Clock, Eye, MapPin, MonitorPlay, Tag, Users, UserRound } from "lucide-react-native";
 import { useAuth } from "@/features/auth/context/AuthContext";
-import { can, isInstitutionalManager } from "@/features/auth/permissions";
-import { formatEventSchedule } from "@/features/events/dates";
+import { can } from "@/features/auth/permissions";
+import { EventSchedule } from "@/features/events/dates";
 import { useEventCategories } from "@/features/events/hooks/useEventCategories";
 import { useSubmitEvent } from "@/features/events/hooks/useSubmissions";
 import { describeProposal, parseStoredProposal } from "@/features/events/proposal";
@@ -20,6 +20,7 @@ import { getErrorMessage } from "@/shared/api/errors";
 import { ScreenHeader } from "@/shared/components/ScreenHeader";
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps, SubmissionKind } from "@/navigation/types";
+import { showDialog } from "@/shared/components/dialog";
 
 type Props = RootScreenProps<"ConfirmSubmission">;
 type Navigation = Props["navigation"];
@@ -47,9 +48,9 @@ function EventConfirm({ navigation, body, eventId }: { navigation: Navigation; b
   const exit = useExitAfterSubmit(navigation, done, "event");
 
   const resubmit = eventId != null;
-  // CAEX e administração cadastram eventos já aprovados (EventoService.criar)
-  const direct = isInstitutionalManager(user) && !resubmit;
-  const schedule = formatEventSchedule(body.dataInicio, body.dataFim);
+  // quem analisa eventos cadastra já aprovado (EventoService.criar)
+  const direct = can(user, "event:review") && !resubmit;
+  const schedule = EventSchedule.fromFields(body).describe();
   const proposal = parseStoredProposal(body.proposta);
   const sections = proposal ? describeProposal(proposal) : [];
   const category = categories.find((c) => c.id === body.categoriaId)?.name;
@@ -58,7 +59,7 @@ function EventConfirm({ navigation, body, eventId }: { navigation: Navigation; b
   const confirm = () =>
     mutation.mutate(body, {
       onSuccess: () => setDone(true),
-      onError: (error) => Alert.alert(resubmit ? "Não foi possível reenviar" : "Não foi possível enviar", getErrorMessage(error)),
+      onError: (error) => showDialog(resubmit ? "Não foi possível reenviar" : "Não foi possível enviar", getErrorMessage(error)),
     });
 
   if (done) {
@@ -124,13 +125,13 @@ function PostConfirm({ navigation, draft, postId }: { navigation: Navigation; dr
   const exit = useExitAfterSubmit(navigation, done, "post");
 
   const resubmit = postId != null;
-  // CAEX e administração publicam direto
-  const direct = can(user, "event:review") && !resubmit;
+  // quem analisa publicações publica direto
+  const direct = can(user, "post:review") && !resubmit;
 
   const confirm = () =>
     mutation.mutate(draft, {
       onSuccess: () => setDone(true),
-      onError: (error) => Alert.alert("Não foi possível enviar", getErrorMessage(error)),
+      onError: (error) => showDialog("Não foi possível enviar", getErrorMessage(error)),
     });
 
   if (done) {

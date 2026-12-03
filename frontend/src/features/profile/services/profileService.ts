@@ -1,49 +1,63 @@
 import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
+import type { Page } from "@/shared/api/types";
 import { fetchEventById } from "@/features/events/services/eventsService";
 import { POSTS } from "@/features/feed/data/mock";
 import type { Post } from "@/features/feed/types";
+import { toPost } from "@/features/posts/mappers/publicacaoMapper";
+import type { PublicacaoDTO } from "@/features/posts/types";
 import { ENROLLMENTS, MEMBERS } from "../data/mock";
-import type { Enrollment, GroupMember, InscricaoDTO, MembroLigaDTO } from "../types";
+import type { Enrollment, GroupMember, InscricaoDTO, MembroEntidadeDTO } from "../types";
+import { delay } from "@/shared/api/mock";
 
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Quantas publicações a aba "Posts" do perfil mostra. */
+const PROFILE_POSTS_LIMIT = 50;
 
-const toGroupMember = (dto: MembroLigaDTO): GroupMember => ({
+/** Dados das abas do perfil (API real ou mock). */
+export interface ProfileGateway {
+  /** Publicações dos grupos do usuário, mais recentes primeiro. */
+  groupPosts(groupIds: number[]): Promise<Post[]>;
+  /** Membros ativos de todos os grupos do usuário. */
+  groupMembers(groupIds: number[]): Promise<GroupMember[]>;
+  /** Eventos em que o usuário se inscreveu ou participou. */
+  myEnrollments(): Promise<Enrollment[]>;
+}
+
+const toGroupMember = (dto: MembroEntidadeDTO): GroupMember => ({
   id: dto.id,
   name: dto.alunoNome,
   email: dto.alunoEmail,
-  groupId: dto.ligaId,
-  groupName: dto.ligaNome,
+  groupId: dto.entidadeId,
+  groupName: dto.entidadeNome,
   roleName: dto.cargoNome,
 });
 
-/** Publicações dos grupos do usuário, mais recentes primeiro. */
-export async function fetchGroupPosts(groupIds: number[]): Promise<Post[]> {
-  if (groupIds.length === 0) return [];
-  // TODO: o backend ainda não tem posts; combinar o endpoint (ex.: GET /posts?ligaIds=1,2).
-  if (!isMockApi) return apiRequest<Post[]>("/posts", { params: { ligaIds: groupIds.join(",") } });
+const fromGroups = (groupIds: number[]) => {
+  const ids = new Set(groupIds);
+  return (groupId: number | null | undefined) => groupId != null && ids.has(groupId);
+};
 
-  await delay(400);
-  return POSTS.filter((p) => p.leagueId != null && groupIds.includes(p.leagueId))
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .map((p) => ({ ...p }));
-}
+export class ApiProfileGateway implements ProfileGateway {
+  /**
+   * GET /publicacoes/minhas traz as publicações do usuário e das entidades em que ele é membro ativo;
+   * aqui ficam só as das entidades pedidas.
+   */
+  async groupPosts(groupIds: number[]): Promise<Post[]> {
+    const page = await apiRequest<Page<PublicacaoDTO>>("/publicacoes/minhas", {
+      params: { page: 0, size: PROFILE_POSTS_LIMIT, sort: "dataCriacao,desc" },
+    });
+    const inGroups = fromGroups(groupIds);
+    return page.content.filter((p) => inGroups(p.entidadeId)).map(toPost);
+  }
 
-/** Membros ativos de todos os grupos do usuário. */
-export async function fetchGroupMembers(groupIds: number[]): Promise<GroupMember[]> {
-  if (groupIds.length === 0) return [];
-  if (!isMockApi) {
-    const lists = await Promise.all(groupIds.map((id) => apiRequest<MembroLigaDTO[]>(`/ligas/${id}/membros`)));
+  /** GET /entidades/{id}/membros de cada grupo. */
+  async groupMembers(groupIds: number[]): Promise<GroupMember[]> {
+    const lists = await Promise.all(groupIds.map((id) => apiRequest<MembroEntidadeDTO[]>(`/entidades/${id}/membros`)));
     return lists.flat().filter((m) => m.status === "ATIVO").map(toGroupMember);
   }
 
-  await delay(400);
-  return MEMBERS.filter((m) => groupIds.includes(m.groupId)).map((m) => ({ ...m }));
-}
-
-/** Eventos em que o usuário se inscreveu ou participou. */
-export async function fetchMyEnrollments(): Promise<Enrollment[]> {
-  if (!isMockApi) {
+  /** GET /alunos/me/inscricoes, com os dados de cada evento. */
+  async myEnrollments(): Promise<Enrollment[]> {
     const inscricoes = await apiRequest<InscricaoDTO[]>("/alunos/me/inscricoes");
     return Promise.all(
       inscricoes.map(async (i) => ({
@@ -55,9 +69,36 @@ export async function fetchMyEnrollments(): Promise<Enrollment[]> {
       })),
     );
   }
-
-  await delay(400);
-  return Promise.all(
-    ENROLLMENTS.map(async ({ eventId, ...rest }) => ({ ...rest, event: await fetchEventById(eventId) })),
-  );
 }
+
+export class MockProfileGateway implements ProfileGateway {
+  async groupPosts(groupIds: number[]): Promise<Post[]> {
+    await delay(400);
+    const inGroups = fromGroups(groupIds);
+    return POSTS.filter((p) => inGroups(p.groupId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .map((p) => ({ ...p }));
+  }
+
+  async groupMembers(groupIds: number[]): Promise<GroupMember[]> {
+    await delay(400);
+    return MEMBERS.filter((m) => groupIds.includes(m.groupId)).map((m) => ({ ...m }));
+  }
+
+  async myEnrollments(): Promise<Enrollment[]> {
+    await delay(400);
+    return Promise.all(ENROLLMENTS.map(async ({ eventId, ...rest }) => ({ ...rest, event: await fetchEventById(eventId) })));
+  }
+}
+
+const gateway: ProfileGateway = isMockApi ? new MockProfileGateway() : new ApiProfileGateway();
+
+/** Sem grupos não há o que buscar (evita chamadas à API). */
+const forGroups =
+  <T>(load: (groupIds: number[]) => Promise<T[]>) =>
+  (groupIds: number[]): Promise<T[]> =>
+    groupIds.length === 0 ? Promise.resolve([]) : load(groupIds);
+
+export const fetchGroupPosts = forGroups((ids) => gateway.groupPosts(ids));
+export const fetchGroupMembers = forGroups((ids) => gateway.groupMembers(ids));
+export const fetchMyEnrollments = (): Promise<Enrollment[]> => gateway.myEnrollments();

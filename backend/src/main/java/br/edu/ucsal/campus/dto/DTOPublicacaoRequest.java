@@ -7,6 +7,6 @@ public record DTOPublicacaoRequest(
         String conteudo,
         PublicoPublicacao publico,
         Long cursoDestinoId,
-        Long ligaId
+        Long entidadeId
 ) {
 }

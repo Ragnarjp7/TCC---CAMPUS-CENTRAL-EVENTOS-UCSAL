@@ -2,7 +2,6 @@ package br.edu.ucsal.campus.service;
 
 import br.edu.ucsal.campus.dto.DTOPresencaResponse;
 import br.edu.ucsal.campus.exception.ConflitoException;
-import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
 import br.edu.ucsal.campus.model.Aluno;
 import br.edu.ucsal.campus.model.CodigoPresenca;
 import br.edu.ucsal.campus.model.Evento;
@@ -205,9 +204,7 @@ public class PresencaService {
             Long eventoId,
             UsuarioAutenticado usuario) {
 
-        Evento evento = eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new EventoNaoEncontradoException(
-                        "Evento não encontrado"));
+        Evento evento = eventoRepository.buscar(eventoId);
 
         autorizacaoEvento.exigirOperacao(
                 evento,

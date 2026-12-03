@@ -11,7 +11,8 @@ export const formatEventDate = (iso: string) => {
   return `${String(day).padStart(2, "0")} ${MONTHS[month - 1]} ${year}`;
 };
 
-export const formatWorkload = (hours: number) => `${hours}h`;
+/** 3 → "3h"; sem carga horária informada → "". */
+export const formatWorkload = (hours: number | null) => (hours == null ? "" : `${hours}h`);
 
 interface CertificateTileProps {
   certificate: Certificate;
@@ -22,12 +23,13 @@ interface CertificateTileProps {
 export const CertificateTile = ({ certificate, onPress }: CertificateTileProps) => {
   const date = formatEventDate(certificate.dataEvento);
   const workload = formatWorkload(certificate.cargaHoraria);
+  const a11yWorkload = workload && `, carga horária de ${certificate.cargaHoraria} horas`;
 
   return (
     <Pressable
       testID={`certificate-tile-${certificate.id}`}
       accessibilityRole="button"
-      accessibilityLabel={`${certificate.nome}, evento em ${date}, carga horária de ${certificate.cargaHoraria} horas`}
+      accessibilityLabel={`${certificate.nome}, evento em ${date}${a11yWorkload}`}
       onPress={onPress}
       className="aspect-square flex-1 justify-between rounded-3xl border border-blue-100 bg-brand-soft p-4 active:bg-blue-100"
     >
@@ -45,10 +47,12 @@ export const CertificateTile = ({ certificate, onPress }: CertificateTileProps) 
             <CalendarDays size={12} color={colors.slate500} />
             <Text testID={`certificate-date-${certificate.id}`} className="text-xs text-slate-500">{date}</Text>
           </View>
-          <View className="flex-row items-center gap-1.5">
-            <Clock size={12} color={colors.slate500} />
-            <Text testID={`certificate-workload-${certificate.id}`} className="text-xs text-slate-500">{workload}</Text>
-          </View>
+          {workload ? (
+            <View className="flex-row items-center gap-1.5">
+              <Clock size={12} color={colors.slate500} />
+              <Text testID={`certificate-workload-${certificate.id}`} className="text-xs text-slate-500">{workload}</Text>
+            </View>
+          ) : null}
         </View>
         <View className="size-10 items-center justify-center rounded-full bg-brand">
           <Award size={20} color={colors.white} />

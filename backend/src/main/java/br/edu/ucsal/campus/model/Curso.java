@@ -22,6 +22,10 @@ public class Curso {
     @Column(nullable = false, unique = true, length = 150)
     private String nome;
 
+    /** Duração em semestres; nulo quando não informada. */
+    @Column
+    private Integer semestres;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "coordenador_id")
     private Professor coordenador;
@@ -38,6 +42,8 @@ public class Curso {
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
+    public Integer getSemestres() { return semestres; }
+    public void setSemestres(Integer semestres) { this.semestres = semestres; }
     public Professor getCoordenador() { return coordenador; }
     public void setCoordenador(Professor coordenador) { this.coordenador = coordenador; }
 }

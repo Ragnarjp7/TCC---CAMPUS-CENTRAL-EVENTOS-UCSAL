@@ -1,27 +1,24 @@
 import { useLayoutEffect } from "react";
-import type { ReactNode } from "react";
-import { Alert, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Eye, MessageSquareText, Newspaper, UserRound, Users } from "lucide-react-native";
-import type { LucideIcon } from "lucide-react-native";
+import { Text, View } from "react-native";
+import { Eye, Newspaper, UserRound, Users } from "lucide-react-native";
 import { useCan } from "@/features/auth/hooks/useCan";
-import { StatusBadge } from "@/features/events/components/StatusBadge";
 import { formatDateTime } from "@/features/events/dates";
-import type { ReviewDecision } from "@/features/events/types";
 import { PostCard } from "@/features/feed/components/PostCard";
+import { DecidedHint, FeedbackNote, InfoCard, InfoRow } from "@/features/review/components/blocks";
 import { DecisionPanel } from "@/features/review/components/DecisionPanel";
-import type { DecisionCopy } from "@/features/review/components/DecisionPanel";
-import { getErrorMessage } from "@/shared/api/errors";
-import { StateView } from "@/shared/components/StateView";
+import { ReviewLayout } from "@/features/review/components/ReviewLayout";
+import { StatusBadge } from "@/features/review/components/StatusBadge";
+import { useDecisionPanel } from "@/features/review/hooks/useDecision";
+import { REVIEW_BADGE } from "@/features/review/status";
+import type { DecisionCopy, ReviewDecision } from "@/features/review/types";
 import { Button } from "@/shared/components/ui";
-import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps } from "@/navigation/types";
 import { VISIBILIDADE_LABEL } from "../draft";
 import { usePost, usePostDecision } from "../hooks/usePosts";
 import { toFeedPost } from "../services/postsService";
 import type { PostStatus } from "../types";
 
-const DECISION_COPY: Record<ReviewDecision, DecisionCopy & { done: string }> = {
+const DECISION_COPY: Record<ReviewDecision, DecisionCopy> = {
   APROVADO: {
     title: "Aprovar publicação",
     action: "Aprovar",
@@ -49,131 +46,70 @@ const OWNER_HINT: Record<PostStatus, string> = {
   REJEITADO: "A CAEX não aprovou esta publicação.",
 };
 
-const Card = ({ title, children }: { title: string; children: ReactNode }) => (
-  <View className="gap-3 rounded-2xl bg-white p-4 shadow-sm">
-    <Text className="text-xs font-extrabold uppercase tracking-wide text-slate-400">{title}</Text>
-    {children}
-  </View>
-);
-
-const Row = ({ Icon, label, value }: { Icon: LucideIcon; label: string; value: string }) => (
-  <View className="flex-row gap-3">
-    <View className="size-8 items-center justify-center rounded-full bg-brand-soft">
-      <Icon size={15} color={colors.brand} />
-    </View>
-    <View className="flex-1 gap-0.5">
-      <Text className="text-[11px] font-semibold text-slate-400">{label}</Text>
-      <Text className="text-sm text-slate-700">{value}</Text>
-    </View>
-  </View>
-);
-
 /**
  * A CAEX analisa a publicação e aprova (entra no feed), pede ajustes ou rejeita, sempre com feedback.
  * O autor também abre esta tela (pela notificação ou por "Meus envios") para ver a decisão e reenviar.
  */
 export default function ReviewPostScreen({ navigation, route }: RootScreenProps<"ReviewPost">) {
   const { postId } = route.params;
-  const canReview = useCan("event:review");
+  const canReview = useCan("post:review");
   const query = usePost(postId);
-  const decision = usePostDecision(postId);
+  const decision = useDecisionPanel(usePostDecision(postId), DECISION_COPY, () => navigation.goBack());
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: canReview ? "Análise da publicação" : "Sua publicação" });
   }, [navigation, canReview]);
 
-  const p = query.data;
-
-  if (!p) {
-    return (
-      <SafeAreaView testID="review-post-screen" edges={["bottom"]} className="flex-1 bg-slate-50">
-        <StateView
-          testID="review-post-state-view"
-          state={query.isError ? "error" : "loading"}
-          errorMessage={getErrorMessage(query.error)}
-          emptyMessage=""
-          onRetry={() => void query.refetch()}
-        />
-      </SafeAreaView>
-    );
-  }
-
-  const canDecide = canReview && p.status === "AGUARDANDO_ANALISE";
-  const pending = decision.isPending ? decision.variables?.decision : undefined;
-
-  const decide = (choice: ReviewDecision, note: string) =>
-    decision.mutate(
-      { decision: choice, note },
-      {
-        onSuccess: () =>
-          Alert.alert("Decisão registrada", DECISION_COPY[choice].done, [{ text: "OK", onPress: () => navigation.goBack() }]),
-        onError: (error) => Alert.alert("Não foi possível registrar a decisão", getErrorMessage(error)),
-      },
-    );
-
   return (
-    <SafeAreaView testID="review-post-screen" edges={["bottom"]} className="flex-1 bg-slate-50">
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90} className="flex-1">
-        <ScrollView
-          contentContainerClassName="gap-4 p-4 pb-10"
-          keyboardShouldPersistTaps="handled"
-          refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />}
-        >
+    <ReviewLayout id="review-post" query={query}>
+      {(p) => (
+        <>
           <View className="gap-2 px-1">
-            <StatusBadge testID="review-post-status" status={p.status} />
+            <StatusBadge testID="review-post-status" badge={REVIEW_BADGE[p.status]} />
             <Text testID="review-post-title" className="text-xl font-extrabold text-slate-900">{p.title}</Text>
             <Text className="text-xs text-slate-400">Enviada para análise em {formatDateTime(p.submittedAt)}</Text>
             {!canReview && <Text className="text-xs text-slate-500">{OWNER_HINT[p.status]}</Text>}
           </View>
 
           {p.caexNote && (
-            <View testID="review-post-last-note" className="flex-row gap-3 rounded-2xl bg-white p-4 shadow-sm">
-              <MessageSquareText size={18} color={colors.slate500} />
-              <View className="flex-1 gap-1">
-                <Text className="text-[11px] font-semibold text-slate-400">
-                  {p.status === "AGUARDANDO_ANALISE" ? "Feedback da análise anterior" : "Feedback da CAEX"}
-                </Text>
-                <Text className="text-sm text-slate-700">{p.caexNote}</Text>
-              </View>
-            </View>
+            <FeedbackNote
+              testID="review-post-last-note"
+              label={p.status === "AGUARDANDO_ANALISE" ? "Feedback da análise anterior" : "Feedback da CAEX"}
+              note={p.caexNote}
+            />
           )}
 
-          <Card title="Como aparece no feed">
+          <InfoCard title="Como aparece no feed">
             <View className="rounded-2xl bg-brand p-3">
               <PostCard post={toFeedPost(p)} />
             </View>
-          </Card>
+          </InfoCard>
 
-          <Card title="Dados para análise">
-            <Row Icon={UserRound} label="Autor" value={[p.author.name, p.author.email].join(" · ")} />
-            <Row Icon={Users} label="Publicando como" value={p.leagueName ?? "Em nome próprio"} />
-            <Row Icon={Newspaper} label="Categoria" value={p.category} />
-            <Row Icon={Eye} label="Quem pode ver" value={VISIBILIDADE_LABEL[p.visibility]} />
-          </Card>
+          <InfoCard title="Dados para análise">
+            <InfoRow Icon={UserRound} label="Autor">{[p.author.name, p.author.email].join(" · ")}</InfoRow>
+            <InfoRow Icon={Users} label="Publicando como">{p.groupName ?? "Em nome próprio"}</InfoRow>
+            <InfoRow Icon={Newspaper} label="Categoria">{p.category}</InfoRow>
+            <InfoRow Icon={Eye} label="Quem pode ver">{VISIBILIDADE_LABEL[p.visibility]}</InfoRow>
+          </InfoCard>
 
-          {canDecide && (
-            <DecisionPanel
-              testID="review-post-decision"
-              copy={DECISION_COPY}
-              pending={pending}
-              isPending={decision.isPending}
-              onDecide={decide}
-            />
-          )}
+          {canReview && p.status === "AGUARDANDO_ANALISE" && <DecisionPanel testID="review-post-decision" {...decision} />}
 
           {!canReview && p.status === "AJUSTES_SOLICITADOS" && (
             <Button testID="review-post-edit" title="Ajustar e reenviar" onPress={() => navigation.navigate("CreateEvent", { postId: p.id })} />
           )}
 
           {canReview && p.status !== "AGUARDANDO_ANALISE" && (
-            <Text testID="review-post-decided" className="px-1 text-xs text-slate-400">
-              {p.status === "AJUSTES_SOLICITADOS"
-                ? "Aguardando o autor reenviar com os ajustes."
-                : "A análise desta publicação já foi concluída."}
-            </Text>
+            <DecidedHint
+              testID="review-post-decided"
+              text={
+                p.status === "AJUSTES_SOLICITADOS"
+                  ? "Aguardando o autor reenviar com os ajustes."
+                  : "A análise desta publicação já foi concluída."
+              }
+            />
           )}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+        </>
+      )}
+    </ReviewLayout>
   );
 }

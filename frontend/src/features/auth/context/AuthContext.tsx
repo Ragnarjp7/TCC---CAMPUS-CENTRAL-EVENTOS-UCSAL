@@ -1,17 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { Alert } from "react-native";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { setUnauthorizedHandler } from "@/shared/api/client";
 import { tokenStorage } from "@/shared/storage/tokenStorage";
 import { fetchCurrentUser, login } from "../services/authService";
 import type { AuthUser } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 interface AuthContextValue {
   user: AuthUser | null;
   isRestoring: boolean;
   signIn: (username: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Aplica dados já confirmados pelo backend (ex.: nome editado no perfil) sem apagar o cache. */
+  patchUser: (changes: Partial<Pick<AuthUser, "name">>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -35,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUnauthorizedHandler(() => {
       const hadSession = userRef.current !== null;
       updateUser(null);
-      if (hadSession) Alert.alert("Sessão expirada", "Entre novamente para continuar.");
+      if (hadSession) showDialog("Sessão expirada", "Entre novamente para continuar.");
     });
     return () => setUnauthorizedHandler(null);
   }, [updateUser]);
@@ -72,7 +75,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     updateUser(null);
   }, [updateUser]);
 
-  const value = useMemo(() => ({ user, isRestoring, signIn, signOut }), [user, isRestoring, signIn, signOut]);
+  const patchUser = useCallback((changes: Partial<Pick<AuthUser, "name">>) => {
+    const current = userRef.current;
+    if (!current) return;
+    const next = { ...current, ...changes };
+    userRef.current = next;
+    setUser(next);
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, isRestoring, signIn, signOut, patchUser }),
+    [user, isRestoring, signIn, signOut, patchUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

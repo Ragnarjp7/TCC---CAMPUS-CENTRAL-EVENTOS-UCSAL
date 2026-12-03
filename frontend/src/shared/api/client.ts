@@ -63,6 +63,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }, REQUEST_TIMEOUT_MS);
   signal?.addEventListener("abort", () => controller.abort());
 
+  // FormData (upload de arquivo) vai como multipart: o fetch define o Content-Type com o boundary.
+  const isMultipart = typeof FormData !== "undefined" && body instanceof FormData;
+
   let response: Response;
   try {
     response = await fetch(buildUrl(path, params), {
@@ -70,10 +73,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       signal: controller.signal,
       headers: {
         Accept: "application/json",
-        ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...(body !== undefined && !isMultipart && { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: body === undefined ? undefined : isMultipart ? (body as FormData) : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(timedOut ? "timeout" : signal?.aborted ? "client" : "network");

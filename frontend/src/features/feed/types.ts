@@ -1,6 +1,6 @@
 export const POST_CATEGORIES = [
   "Esporte",
-  "Ligas",
+  "Entidades",
   "Empresa Júnior",
   "Extensão",
   "Acadêmico",
@@ -22,6 +22,6 @@ export interface Post {
   visibility: PostVisibility;
   /** Evento relacionado à publicação, quando houver. */
   eventId?: number | null;
-  /** Grupo (liga, empresa júnior, atlética...) que publicou, quando houver. */
-  leagueId?: number | null;
+  /** Grupo (entidade, empresa júnior, atlética...) que publicou, quando houver. */
+  groupId?: number | null;
 }

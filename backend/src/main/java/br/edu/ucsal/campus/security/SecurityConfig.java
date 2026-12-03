@@ -1,5 +1,7 @@
 package br.edu.ucsal.campus.security;
 
+import br.edu.ucsal.campus.security.moderacao.RotaPorPoder;
+import br.edu.ucsal.campus.security.moderacao.Poder;
 import br.edu.ucsal.campus.repository.UsuarioRepository;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,6 +27,7 @@ import java.util.List;
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -34,7 +37,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(
             HttpSecurity http,
             JwtService jwtService,
-            UsuarioRepository usuarioRepository) throws Exception {
+            UsuarioRepository usuarioRepository,
+            RotaPorPoder poder) throws Exception {
 
         http
             .csrf(AbstractHttpConfigurer::disable)
@@ -48,8 +52,9 @@ public class SecurityConfig {
                 .accessDeniedHandler((req, res, ex) ->
                         escrever(res, 403,
                                 "Você não tem permissão para esta ação")))
-            // O filtro barra o grosso por papel global. Regras que dependem do recurso
-            // (liga, evento, curso) ficam nos serviços, via AutorizacaoLiga/AutorizacaoEvento.
+            // O filtro barra o grosso: papel global para o que é do perfil (ex.: ALUNO se inscreve)
+            // e poder de moderação para o que é moderação (security/moderacao decide quem tem cada um).
+            // O alvo exato (entidade, evento, curso) é conferido nos serviços.
             .authorizeHttpRequests(auth -> auth
 
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
@@ -59,21 +64,20 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/health", "/cursos").permitAll()
                 .requestMatchers(HttpMethod.GET, "/categorias", "/categorias/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/ligas/publicas").permitAll()
+                .requestMatchers(HttpMethod.GET, "/entidades/publicas").permitAll()
                 .requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar/externo").permitAll()
 
                 // ---------- Alunos ----------
-                // Cadastro: CAEX/ADMIN em qualquer curso; coordenador só no próprio (validado no serviço)
-                .requestMatchers(HttpMethod.POST, "/alunos").hasAnyRole("CAEX", "ADMIN", "COORDENADOR")
                 .requestMatchers("/alunos/me", "/alunos/me/**").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.POST, "/alunos").access(poder.exige(Poder.GERIR_ALUNOS))
                 .requestMatchers(HttpMethod.GET, "/alunos", "/alunos/*", "/alunos/*/inscricoes")
-                    .hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").hasAnyRole("CAEX", "ADMIN")
+                    .access(poder.exige(Poder.GERIR_ALUNOS))
+                .requestMatchers(HttpMethod.PATCH, "/alunos/*/situacao-academica").access(poder.exige(Poder.GERIR_ALUNOS))
 
                 // ---------- Eventos ----------
                 // RF27/RF29 - acompanhamento e análise (antes de "/eventos/*", que é público)
                 .requestMatchers(HttpMethod.GET, "/eventos/meus").authenticated()
-                .requestMatchers(HttpMethod.GET, "/eventos/analise").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/eventos/analise").access(poder.exige(Poder.ANALISAR_EVENTOS))
                 .requestMatchers(HttpMethod.GET, "/eventos/*/analise").authenticated()
 
                 // Consulta pública de eventos aprovados
@@ -82,10 +86,10 @@ public class SecurityConfig {
                         "/eventos/data", "/eventos/periodo").permitAll()
 
                 // Consultas administrativas
-                .requestMatchers(HttpMethod.GET, "/eventos", "/eventos/status/**").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/eventos", "/eventos/status/**").access(poder.exige(Poder.ANALISAR_EVENTOS))
 
-                // Decisão do CAEX
-                .requestMatchers(HttpMethod.PUT, "/eventos/*/status").hasAnyRole("CAEX", "ADMIN")
+                // Decisão sobre a proposta
+                .requestMatchers(HttpMethod.PUT, "/eventos/*/status").access(poder.exige(Poder.ANALISAR_EVENTOS))
 
                 // Inscrição do aluno; a lista de inscritos é validada no serviço (VER_INSCRITOS)
                 .requestMatchers(HttpMethod.POST, "/eventos/*/inscricoes").hasRole("ALUNO")
@@ -93,20 +97,25 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/eventos/presencas/confirmar").hasRole("ALUNO")
 
                 // ---------- Categorias ----------
-                .requestMatchers(HttpMethod.POST, "/categorias").hasAnyRole("CAEX", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/categorias").access(poder.exige(Poder.GERIR_CATEGORIAS))
 
-                // ---------- Ligas ----------
-                .requestMatchers(HttpMethod.POST, "/ligas").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.GET, "/ligas/pendentes").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.PUT, "/ligas/*/aprovar", "/ligas/*/rejeitar").hasRole("COORDENADOR")
-                .requestMatchers(HttpMethod.POST, "/ligas/*/solicitar-participacao").hasRole("ALUNO")
+                // ---------- Entidades ----------
+                // Orientador e mudança de liderança só exigem login: o alcance é validado no serviço.
+                .requestMatchers(HttpMethod.POST, "/entidades").access(poder.exige(Poder.GERIR_ENTIDADES))
+                .requestMatchers(HttpMethod.GET, "/entidades/pendentes").access(poder.exige(Poder.GERIR_ENTIDADES))
+                .requestMatchers(HttpMethod.PUT, "/entidades/*/aprovar", "/entidades/*/rejeitar")
+                    .access(poder.exige(Poder.GERIR_ENTIDADES))
+                .requestMatchers(HttpMethod.POST, "/entidades/*/solicitar-participacao").hasRole("ALUNO")
 
-                // RF46 - Solicitações de ajustes das ligas
-                .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-liga/liga/*").hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.PUT, "/solicitacoes-ajustes-liga/*/concluir").hasAnyRole("CAEX", "ADMIN")
-                .requestMatchers(HttpMethod.GET, "/solicitacoes-ajustes-liga/aguardando-analise").hasAnyRole("CAEX", "ADMIN")
+                // RF46 - Solicitações de ajustes das entidades
+                .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-entidade/entidade/*")
+                    .access(poder.exige(Poder.SOLICITAR_AJUSTES_ENTIDADE))
+                .requestMatchers(HttpMethod.PUT, "/solicitacoes-ajustes-entidade/*/concluir")
+                    .access(poder.exige(Poder.SOLICITAR_AJUSTES_ENTIDADE))
+                .requestMatchers(HttpMethod.GET, "/solicitacoes-ajustes-entidade/aguardando-analise")
+                    .access(poder.exige(Poder.SOLICITAR_AJUSTES_ENTIDADE))
 
-                // Membros e cargos das ligas: exigem login; o cargo é validado no serviço
+                // Membros e cargos das entidades: exigem login; o cargo é validado no serviço
                 // (GERENCIAR_MEMBROS / GERENCIAR_CARGOS, sem escalada de privilégio)
 
                 // ---------- Todo o restante exige login ----------

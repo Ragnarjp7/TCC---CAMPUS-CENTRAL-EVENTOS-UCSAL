@@ -14,7 +14,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.Set;
 
 public class JwtAuthFilter extends OncePerRequestFilter {
 
@@ -47,10 +46,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         .filter(Usuario::isAtivo)
                         .ifPresent(usuario -> {
 
-                            var principal = new UsuarioAutenticado(
-                                    usuario.getId(),
-                                    usuario.getEmail(),
-                                    Set.copyOf(usuario.getPapeis()));
+                            var principal = UsuarioAutenticado.de(usuario);
 
                             var authorities = usuario.getPapeis()
                                     .stream()

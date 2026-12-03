@@ -10,8 +10,8 @@ export const emptyPostDraft = (prefill: Partial<PostDraft> = {}): PostDraft => (
   categoria: null,
   visibilidade: "public",
   imagem: null,
-  ligaId: null,
-  ligaNome: null,
+  entidadeId: null,
+  entidadeNome: null,
   ...prefill,
 });
 
@@ -21,18 +21,18 @@ export const draftFromPost = (p: PostSubmission): PostDraft => ({
   categoria: p.category,
   visibilidade: p.visibility,
   imagem: p.imageUrl,
-  ligaId: p.leagueId,
-  ligaNome: p.leagueName,
+  entidadeId: p.groupId,
+  entidadeNome: p.groupName,
 });
 
-export function validatePostDraft(d: PostDraft, { requiresLeague }: { requiresLeague: boolean }): PostDraftErrors {
+export function validatePostDraft(d: PostDraft, { requiresGroup }: { requiresGroup: boolean }): PostDraftErrors {
   const errors: PostDraftErrors = {};
   if (!d.titulo.trim()) errors.titulo = "Informe o título.";
   const body = d.conteudo.trim();
   if (!body) errors.conteudo = "Escreva o texto da publicação.";
   else if (body.length < POST_CONTEUDO_MIN) errors.conteudo = `Escreva pelo menos ${POST_CONTEUDO_MIN} caracteres.`;
   if (!d.categoria) errors.categoria = "Escolha uma categoria.";
-  if (requiresLeague && d.ligaId == null) errors.ligaId = "Escolha a liga que está publicando.";
+  if (requiresGroup && d.entidadeId == null) errors.entidadeId = "Escolha a entidade que está publicando.";
   return errors;
 }
 

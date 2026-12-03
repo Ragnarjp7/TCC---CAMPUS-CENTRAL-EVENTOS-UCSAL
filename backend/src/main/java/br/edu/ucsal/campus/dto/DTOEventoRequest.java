@@ -12,7 +12,7 @@ import java.util.Set;
  * do formulário de submissão ao CAEX.
  */
 public record DTOEventoRequest(
-        Long ligaId,
+        Long entidadeId,
         Long categoriaId,
         String proposta,
 

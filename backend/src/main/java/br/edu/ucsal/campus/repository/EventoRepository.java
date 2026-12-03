@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.repository;
 
+import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
 import br.edu.ucsal.campus.model.Evento;
 import jakarta.persistence.LockModeType;
 
@@ -17,17 +18,22 @@ import java.util.Optional;
 
 public interface EventoRepository extends JpaRepository<Evento, Long> {
 
-    // Detalhe do evento com categoria e liga já carregadas
-    @EntityGraph(attributePaths = {"categoria", "liga"})
+    /** Busca pelo id ou responde 404. */
+    default Evento buscar(Long id) {
+        return findById(id).orElseThrow(EventoNaoEncontradoException::new);
+    }
+
+    // Detalhe do evento com categoria e entidade já carregadas
+    @EntityGraph(attributePaths = {"categoria", "entidade"})
     @Query("SELECT e FROM Evento e WHERE e.id = :id")
     Optional<Evento> findDetalhadoById(@Param("id") Long id);
 
     // RF31/RF33 - Consulta paginada de eventos com filtros opcionais.
     // Os filtros "vazios" chegam como '' (texto) ou null (categoria) e não restringem nada.
-    @EntityGraph(attributePaths = {"categoria", "liga"})
+    @EntityGraph(attributePaths = {"categoria", "entidade"})
     @Query(value = """
             SELECT e FROM Evento e
-            LEFT JOIN e.liga l
+            LEFT JOIN e.entidade l
             WHERE e.status = :status
             AND e.dataFim >= :inicio
             AND e.dataInicio <= :fim
@@ -41,7 +47,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
             """,
             countQuery = """
             SELECT COUNT(e) FROM Evento e
-            LEFT JOIN e.liga l
+            LEFT JOIN e.entidade l
             WHERE e.status = :status
             AND e.dataFim >= :inicio
             AND e.dataInicio <= :fim
@@ -129,13 +135,13 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     @Query("SELECT e FROM Evento e WHERE e.id = :id")
     Optional<Evento> findByIdParaInscricao(@Param("id") Long id);
 
-    // RF29 - Evento com tudo que a análise do CAEX exibe (categoria, liga e responsável)
-    @EntityGraph(attributePaths = {"categoria", "liga", "criadoPor"})
+    // RF29 - Evento com tudo que a análise do CAEX exibe (categoria, entidade e responsável)
+    @EntityGraph(attributePaths = {"categoria", "entidade", "criadoPor"})
     @Query("SELECT e FROM Evento e WHERE e.id = :id")
     Optional<Evento> findParaAnaliseById(@Param("id") Long id);
 
     // RF29 - Fila de análise do CAEX: os enviados há mais tempo primeiro
-    @EntityGraph(attributePaths = {"categoria", "liga", "criadoPor"})
+    @EntityGraph(attributePaths = {"categoria", "entidade", "criadoPor"})
     @Query("""
             SELECT e FROM Evento e
             WHERE e.status = :status
@@ -144,15 +150,15 @@ public interface EventoRepository extends JpaRepository<Evento, Long> {
     List<Evento> buscarParaAnalise(@Param("status") Evento.StatusEvento status);
 
     // RF27 - Eventos pelos quais o usuário responde: os que ele criou
-    // e os das ligas em que ele pode criar/editar eventos
-    @EntityGraph(attributePaths = {"categoria", "liga", "criadoPor"})
+    // e os das entidades em que ele pode criar/editar eventos
+    @EntityGraph(attributePaths = {"categoria", "entidade", "criadoPor"})
     @Query("""
             SELECT e FROM Evento e
             WHERE e.criadoPor.id = :usuarioId
-            OR e.liga.id IN :ligaIds
+            OR e.entidade.id IN :entidadeIds
             ORDER BY e.id DESC
             """)
     List<Evento> buscarDoResponsavel(
             @Param("usuarioId") Long usuarioId,
-            @Param("ligaIds") List<Long> ligaIds);
+            @Param("entidadeIds") List<Long> entidadeIds);
 }

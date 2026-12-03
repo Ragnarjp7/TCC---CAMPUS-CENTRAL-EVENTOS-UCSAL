@@ -64,9 +64,7 @@ public class InscricaoService {
         // Bloqueia o evento durante a operação para controlar
         // inscrições simultâneas e evitar ultrapassar a capacidade.
         Evento evento = eventoRepository.findByIdParaInscricao(eventoId)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         Aluno aluno = alunoRepository.findById(alunoId)
                 .orElseThrow(() ->
@@ -164,15 +162,14 @@ public class InscricaoService {
     }
 
     // Lista todas as inscrições do evento, incluindo canceladas.
-    // Consulta: CAEX/ADMIN, quem cadastrou o evento, o orientador da liga
-    // ou membro da liga com VER_INSCRITOS.
+    // Consulta: CAEX/ADMIN, quem cadastrou o evento, o orientador da entidade
+    // ou membro da entidade com VER_INSCRITOS.
     @Transactional(readOnly = true)
     public List<DTOInscricaoResponse> listarPorEvento(
             Long eventoId,
             UsuarioAutenticado usuario) {
 
-        Evento evento = eventoRepository.findById(eventoId)
-                .orElseThrow(() -> new EventoNaoEncontradoException("Evento não encontrado"));
+        Evento evento = eventoRepository.buscar(eventoId);
 
         autorizacaoEvento.exigirOperacao(
                 evento,

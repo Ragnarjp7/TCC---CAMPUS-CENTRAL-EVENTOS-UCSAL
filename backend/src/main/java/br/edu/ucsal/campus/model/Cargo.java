@@ -21,11 +21,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "cargos", uniqueConstraints = @UniqueConstraint(columnNames = {"liga_id", "nome"}))
+@Table(name = "cargos", uniqueConstraints = @UniqueConstraint(columnNames = {"entidade_id", "nome"}))
 public class Cargo {
 
     /**
-     * Cargo criado automaticamente na aprovação da liga e ocupado pelo aluno
+     * Cargo criado automaticamente na aprovação da entidade e ocupado pelo aluno
      * responsável. É protegido: os alunos não podem editá-lo, excluí-lo,
      * duplicá-lo nem atribuí-lo a outro membro.
      */
@@ -39,8 +39,8 @@ public class Cargo {
     private String nome;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "liga_id", nullable = false)
-    private Liga liga;
+    @JoinColumn(name = "entidade_id", nullable = false)
+    private EntidadeEstudantil entidade;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "cargo_permissoes", joinColumns = @JoinColumn(name = "cargo_id"))
@@ -50,11 +50,11 @@ public class Cargo {
 
     public Cargo() {}
 
-    /** Cargo de presidência da liga, com todas as permissões. */
-    public static Cargo presidenciaDe(Liga liga) {
+    /** Cargo de presidência da entidade, com todas as permissões. */
+    public static Cargo presidenciaDe(EntidadeEstudantil entidade) {
         Cargo cargo = new Cargo();
         cargo.setNome(NOME_PRESIDENCIA);
-        cargo.setLiga(liga);
+        cargo.setEntidade(entidade);
         cargo.setPermissoes(EnumSet.allOf(Permissao.class));
         return cargo;
     }
@@ -71,15 +71,15 @@ public class Cargo {
         return permissoes != null && permissoes.contains(permissao);
     }
 
-    public boolean pertenceA(Long ligaId) {
-        return liga != null && liga.getId() != null && liga.getId().equals(ligaId);
+    public boolean pertenceA(Long entidadeId) {
+        return entidade != null && entidade.getId() != null && entidade.getId().equals(entidadeId);
     }
 
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
-    public Liga getLiga() { return liga; }
-    public void setLiga(Liga liga) { this.liga = liga; }
+    public EntidadeEstudantil getEntidade() { return entidade; }
+    public void setEntidade(EntidadeEstudantil entidade) { this.entidade = entidade; }
     public Set<Permissao> getPermissoes() { return permissoes; }
     public void setPermissoes(Set<Permissao> permissoes) {
         this.permissoes = permissoes == null ? new HashSet<>() : new HashSet<>(permissoes);

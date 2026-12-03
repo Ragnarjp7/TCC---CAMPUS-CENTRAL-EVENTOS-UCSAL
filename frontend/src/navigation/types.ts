@@ -27,6 +27,10 @@ export type RootStackParamList = {
   EventDetail: { eventId: number; event?: CampusEvent };
   Certificates: undefined;
   Menu: undefined;
+  /** RF05 - Estudante edita nome, descrição e foto do perfil. */
+  EditProfile: undefined;
+  /** Senha e Segurança: troca da própria senha. */
+  Security: undefined;
   /**
    * Tela "Criar": evento ou publicação (escolha no topo).
    * Com `eventId`/`postId`: reenvio após a CAEX pedir ajustes (sem a escolha).

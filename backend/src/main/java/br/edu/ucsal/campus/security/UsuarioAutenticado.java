@@ -1,5 +1,6 @@
 package br.edu.ucsal.campus.security;
 
+import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Papel;
 
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -11,6 +12,8 @@ import java.util.Set;
  *
  * Concentra as perguntas sobre os papéis globais do usuário, para que os
  * serviços não repitam verificações do tipo {@code papeis().contains(...)}.
+ * O que é moderação (CAEX, ADMIN, coordenação, liderança) não é perguntado aqui:
+ * fica em {@code security.moderacao}, pelos poderes de cada perfil.
  */
 public record UsuarioAutenticado(
         Long id,
@@ -18,15 +21,16 @@ public record UsuarioAutenticado(
         Set<Papel> papeis
 ) {
 
-    // Papéis que administram a plataforma (análise de eventos, ligas, alunos)
-    private static final Set<Papel> GESTAO_INSTITUCIONAL = Set.of(Papel.CAEX, Papel.ADMIN);
-
-    // Papéis que respondem pela instituição e podem cadastrar eventos sem liga
+    // Papéis que respondem pela instituição e podem cadastrar eventos sem entidade
     private static final Set<Papel> INSTITUCIONAIS =
             Set.of(Papel.PROFESSOR, Papel.COORDENADOR, Papel.CAEX, Papel.ADMIN);
 
     public UsuarioAutenticado {
         papeis = papeis == null ? Set.of() : Set.copyOf(papeis);
+    }
+
+    public static UsuarioAutenticado de(Usuario usuario) {
+        return new UsuarioAutenticado(usuario.getId(), usuario.getEmail(), Set.copyOf(usuario.getPapeis()));
     }
 
     /** Garante que existe um usuário logado e o devolve. */
@@ -52,11 +56,6 @@ public record UsuarioAutenticado(
 
     public boolean isCoordenador() {
         return papeis.contains(Papel.COORDENADOR);
-    }
-
-    /** CAEX ou ADMIN. */
-    public boolean isGestaoInstitucional() {
-        return papeis.stream().anyMatch(GESTAO_INSTITUCIONAL::contains);
     }
 
     /** Professor, coordenador, CAEX ou ADMIN. */

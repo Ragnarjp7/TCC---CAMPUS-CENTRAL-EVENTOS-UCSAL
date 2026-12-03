@@ -19,9 +19,7 @@ public class CategoriaService {
     }
 
     public Categoria buscarPorId(Long id) {
-        return categoriaRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Categoria não encontrada"));
+        return categoriaRepository.buscar(id);
     }
 
     public Categoria criar(Categoria categoria) {

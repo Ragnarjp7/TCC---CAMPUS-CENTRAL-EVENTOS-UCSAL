@@ -4,11 +4,10 @@ import br.edu.ucsal.campus.dto.DTOEventoRequest;
 import br.edu.ucsal.campus.dto.DTOStatusRequest;
 import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.exception.EventoNaoEncontradoException;
-import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Categoria;
 import br.edu.ucsal.campus.model.Evento;
-import br.edu.ucsal.campus.model.Liga;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.EntidadeEstudantil;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.Usuario;
 import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.model.enums.StatusMembro;
@@ -16,8 +15,8 @@ import br.edu.ucsal.campus.repository.AlunoRepository;
 import br.edu.ucsal.campus.repository.CategoriaRepository;
 import br.edu.ucsal.campus.repository.EventoRepository;
 import br.edu.ucsal.campus.repository.InscricaoRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
-import br.edu.ucsal.campus.repository.LigaRepository;
+import br.edu.ucsal.campus.repository.MembroEntidadeRepository;
+import br.edu.ucsal.campus.repository.EntidadeEstudantilRepository;
 import br.edu.ucsal.campus.repository.UsuarioRepository;
 import br.edu.ucsal.campus.security.AutorizacaoEvento;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
@@ -32,7 +31,6 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.EnumSet;
@@ -41,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -48,46 +47,46 @@ public class EventoService {
 
     private final EventoRepository eventoRepository;
     private final CategoriaRepository categoriaRepository;
-    private final MembroLigaRepository membroLigaRepository;
-    private final LigaRepository ligaRepository;
+    private final MembroEntidadeRepository membroEntidadeRepository;
+    private final EntidadeEstudantilRepository entidadeEstudantilRepository;
     private final UsuarioRepository usuarioRepository;
     private final NotificacaoService notificacaoService;
     private final InscricaoRepository inscricaoRepository;
     private final AlunoRepository alunoRepository;
     private final AutorizacaoEvento autorizacaoEvento;
     private final AuditoriaService auditoriaService;
+    private final EventoPropostaValidador propostaValidador;
 
     // Limite de itens por página na consulta pública
     private static final int TAMANHO_MAXIMO_PAGINA = 50;
 
-    // Limite do JSON da proposta completa enviado pelo app
-    private static final int TAMANHO_MAXIMO_PROPOSTA = 50_000;
-
     // Lista "IN" nunca vazia (alguns bancos não aceitam IN ())
-    private static final List<Long> NENHUMA_LIGA = List.of(-1L);
+    private static final List<Long> NENHUMA_ENTIDADE = List.of(-1L);
 
     public EventoService(
             EventoRepository eventoRepository,
             CategoriaRepository categoriaRepository,
-            MembroLigaRepository membroLigaRepository,
-            LigaRepository ligaRepository,
+            MembroEntidadeRepository membroEntidadeRepository,
+            EntidadeEstudantilRepository entidadeEstudantilRepository,
             NotificacaoService notificacaoService,
             InscricaoRepository inscricaoRepository,
             AlunoRepository alunoRepository,
             UsuarioRepository usuarioRepository,
             AutorizacaoEvento autorizacaoEvento,
-            AuditoriaService auditoriaService) {
+            AuditoriaService auditoriaService,
+            EventoPropostaValidador propostaValidador) {
 
         this.eventoRepository = eventoRepository;
         this.categoriaRepository = categoriaRepository;
-        this.membroLigaRepository = membroLigaRepository;
-        this.ligaRepository = ligaRepository;
+        this.membroEntidadeRepository = membroEntidadeRepository;
+        this.entidadeEstudantilRepository = entidadeEstudantilRepository;
         this.usuarioRepository = usuarioRepository;
         this.notificacaoService = notificacaoService;
         this.inscricaoRepository = inscricaoRepository;
         this.alunoRepository = alunoRepository;
         this.autorizacaoEvento = autorizacaoEvento;
         this.auditoriaService = auditoriaService;
+        this.propostaValidador = propostaValidador;
     }
 
     // Lista todos os eventos
@@ -101,9 +100,7 @@ public class EventoService {
     public DTOEventoResponse buscarPorId(Long id, UsuarioAutenticado usuario) {
 
         Evento evento = eventoRepository.findDetalhadoById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         validarAcesso(evento, usuario);
 
@@ -116,7 +113,7 @@ public class EventoService {
             return;
         }
         if (usuario == null) {
-            throw new EventoNaoEncontradoException("Evento não encontrado");
+            throw new EventoNaoEncontradoException();
         }
         throw new AccessDeniedException("Você não tem permissão para visualizar este evento");
     }
@@ -195,20 +192,11 @@ public class EventoService {
         }
 
         // null = não se aplica (visitante ou usuário que não é aluno)
-        Set<Long> doAluno = null;
-        if (usuario != null && usuario.isAluno()) {
-
-            Long alunoId = alunoRepository.findByUsuarioId(usuario.id())
-                    .map(aluno -> aluno.getId())
-                    .orElse(null);
-
-            if (alunoId != null) {
-                doAluno = new HashSet<>(
-                        inscricaoRepository.findEventoIdsInscritos(alunoId, ids));
-            }
-        }
-
-        final Set<Long> inscricoesDoAluno = doAluno;
+        Set<Long> inscricoesDoAluno = Optional.ofNullable(usuario)
+                .filter(UsuarioAutenticado::isAluno)
+                .flatMap(u -> alunoRepository.findByUsuarioId(u.id()))
+                .map(aluno -> Set.copyOf(inscricaoRepository.findEventoIdsInscritos(aluno.getId(), ids)))
+                .orElse(null);
 
         return eventos.stream()
                 .map(e -> DTOEventoResponse.de(
@@ -225,9 +213,9 @@ public class EventoService {
     }
 
     // RF27 - Cadastra evento acadêmico ou extracurricular.
-    // - Pela liga (ligaId informado): presidência (CRIAR_EVENTO), professor orientador,
+    // - Pela entidade (entidadeId informado): presidência (CRIAR_EVENTO), professor orientador,
     //   CAEX ou ADMIN.
-    // - Sem liga: professores, coordenadores, CAEX e ADMIN.
+    // - Sem entidade: professores, coordenadores, CAEX e ADMIN.
     // Eventos de CAEX/ADMIN já nascem aprovados; os demais vão para a fila do CAEX (RF29).
     @Transactional
     public DTOEventoAnaliseResponse criar(
@@ -241,39 +229,37 @@ public class EventoService {
                     "Os dados do evento são obrigatórios");
         }
 
-        Usuario autor = usuarioRepository.findById(usuario.id())
-                .orElseThrow(() -> new AccessDeniedException("Usuário não encontrado"));
+        Usuario autor = usuarioRepository.buscar(usuario.id());
 
-        Liga liga = null;
+        EntidadeEstudantil entidade = null;
 
-        if (request.ligaId() != null) {
-            liga = ligaRepository.findById(request.ligaId())
-                    .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
+        if (request.entidadeId() != null) {
+            entidade = entidadeEstudantilRepository.buscar(request.entidadeId());
 
-            if (!liga.isAprovada()) {
+            if (!entidade.isAprovada()) {
                 throw new ConflitoException(
-                        "Somente ligas aprovadas podem cadastrar eventos");
+                        "Somente entidades aprovadas podem cadastrar eventos");
             }
 
-            if (!autorizacaoEvento.podeCriarPelaLiga(liga, usuario)) {
+            if (!autorizacaoEvento.podeCriarPelaEntidade(entidade, usuario)) {
                 throw new AccessDeniedException(
-                        "Somente a presidência da liga, o professor orientador, "
+                        "Somente a presidência da entidade, o professor orientador, "
                                 + "o CAEX ou o ADMIN podem cadastrar eventos por ela");
             }
 
-        } else if (!usuario.isInstitucional()) {
+        } else if (!autorizacaoEvento.podeCriarSemEntidade(usuario)) {
             throw new IllegalArgumentException(
-                    "Informe a liga responsável pelo evento. "
-                            + "Sem liga, somente professores, coordenadores, CAEX e ADMIN podem cadastrar eventos");
+                    "Informe a entidade responsável pelo evento. "
+                            + "Sem entidade, somente professores, coordenadores, CAEX e ADMIN podem cadastrar eventos");
         }
 
         Evento evento = new Evento();
         preencher(evento, request);
-        evento.setLiga(liga);
+        evento.setEntidade(entidade);
         evento.setCriadoPor(autor);
 
-        // Eventos cadastrados pelo CAEX/ADMIN já nascem aprovados.
-        boolean criadoPeloCaex = usuario.isGestaoInstitucional();
+        // Eventos cadastrados por quem os analisa (CAEX/ADMIN) já nascem aprovados.
+        boolean criadoPeloCaex = autorizacaoEvento.analisaEventos(usuario);
 
         if (criadoPeloCaex) {
             evento.setStatus(Evento.StatusEvento.APROVADO);
@@ -301,9 +287,7 @@ public class EventoService {
             throw new IllegalArgumentException("A categoria é obrigatória");
         }
 
-        Categoria categoria = categoriaRepository.findById(request.categoriaId())
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Categoria não encontrada"));
+        Categoria categoria = categoriaRepository.buscar(request.categoriaId());
 
         Evento dadosRecebidos = request.toEvento();
         copiarDados(evento, dadosRecebidos);
@@ -315,33 +299,26 @@ public class EventoService {
         evento.setCategoria(categoria);
         evento.setProposta(isVazio(request.proposta()) ? null : request.proposta());
 
-        validarCamposEvento(evento);
+        propostaValidador.validar(evento);
 
-        if (evento.getDataInicio() == null || evento.getHoraInicio() == null
-                || !evento.getDataInicio().atTime(evento.getHoraInicio()).isAfter(LocalDateTime.now())) {
-            throw new IllegalArgumentException(
-                    "A data de início do evento deve ser futura");
-        }
-
-        if (evento.getProposta() != null
-                && evento.getProposta().length() > TAMANHO_MAXIMO_PROPOSTA) {
-            throw new IllegalArgumentException(
-                    "A proposta excede o tamanho máximo permitido");
+        // Evento gratuito não guarda valor
+        if (evento.getTipoInvestimento() != Evento.TipoInvestimento.PAGO) {
+            evento.setValor(null);
         }
     }
 
-    // " (responsável: Fulano, Liga X)" para as mensagens ao CAEX
+    // " (responsável: Fulano, Entidade X)" para as mensagens ao CAEX
     private String descreverResponsavel(Evento evento) {
         String nome = evento.getCriadoPor() != null ? evento.getCriadoPor().getNome() : null;
-        String liga = evento.getLiga() != null ? evento.getLiga().getNome() : null;
+        String entidade = evento.getEntidade() != null ? evento.getEntidade().getNome() : null;
 
-        if (nome == null && liga == null) {
+        if (nome == null && entidade == null) {
             return "";
         }
         if (nome == null) {
-            return " (" + liga + ")";
+            return " (" + entidade + ")";
         }
-        return " (responsável: " + nome + (liga != null ? ", " + liga : "") + ")";
+        return " (responsável: " + nome + (entidade != null ? ", " + entidade : "") + ")";
     }
 
     private String aparar(String s) {
@@ -354,17 +331,17 @@ public class EventoService {
 
         UsuarioAutenticado.exigir(usuario);
 
-        Set<Long> ligaIds = new HashSet<>(ligaRepository.buscarIdsOrientadasPor(usuario.id()));
+        Set<Long> entidadeIds = new HashSet<>(entidadeEstudantilRepository.buscarIdsOrientadasPor(usuario.id()));
 
-        for (MembroLiga m : membroLigaRepository.buscarVinculosDoUsuario(usuario.id(), StatusMembro.ATIVO)) {
+        for (MembroEntidade m : membroEntidadeRepository.buscarVinculosDoUsuario(usuario.id(), StatusMembro.ATIVO)) {
             if (m.possui(Permissao.CRIAR_EVENTO) || m.possui(Permissao.EDITAR_EVENTO)) {
-                ligaIds.add(m.getLiga().getId());
+                entidadeIds.add(m.getEntidade().getId());
             }
         }
 
         return eventoRepository.buscarDoResponsavel(
                         usuario.id(),
-                        ligaIds.isEmpty() ? NENHUMA_LIGA : List.copyOf(ligaIds))
+                        entidadeIds.isEmpty() ? NENHUMA_ENTIDADE : List.copyOf(entidadeIds))
                 .stream()
                 .map(DTOEventoAnaliseResponse::de)
                 .toList();
@@ -387,12 +364,9 @@ public class EventoService {
         UsuarioAutenticado.exigir(usuario);
 
         Evento evento = eventoRepository.findParaAnaliseById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
-        if (!usuario.isGestaoInstitucional()
-                && !autorizacaoEvento.respondePeloEvento(evento, usuario)) {
+        if (!autorizacaoEvento.podeVerProposta(evento, usuario)) {
             throw new AccessDeniedException(
                     "Você não tem permissão para visualizar a proposta deste evento");
         }
@@ -401,8 +375,8 @@ public class EventoService {
     }
 
     // Reenvia o evento ao CAEX depois de uma solicitação de ajustes.
-    // Pode reenviar: quem criou, o orientador ou membro da liga com EDITAR_EVENTO.
-    // A liga do evento não muda.
+    // Pode reenviar: quem criou, o orientador ou membro da entidade com EDITAR_EVENTO.
+    // A entidade do evento não muda.
     @Transactional
     public DTOEventoAnaliseResponse atualizarEvento(
             Long id,
@@ -417,8 +391,7 @@ public class EventoService {
         }
 
         Evento evento = eventoRepository.findParaAnaliseById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException("Evento não encontrado"));
+                .orElseThrow(EventoNaoEncontradoException::new);
 
         if (!autorizacaoEvento.podeEditar(evento, usuario)) {
             throw new AccessDeniedException(
@@ -486,22 +459,14 @@ public class EventoService {
             DTOStatusRequest request,
             UsuarioAutenticado usuario) {
 
-        UsuarioAutenticado.exigir(usuario);
-
-        if (!usuario.isGestaoInstitucional()) {
-            throw new AccessDeniedException(
-                    "Somente CAEX ou ADMIN podem atualizar o status do evento");
-        }
+        autorizacaoEvento.exigirAnalise(usuario);
 
         if (request == null || request.status() == null) {
             throw new IllegalArgumentException(
                     "O status é obrigatório");
         }
 
-        Evento evento = eventoRepository.findById(id)
-                .orElseThrow(() ->
-                        new EventoNaoEncontradoException(
-                                "Evento não encontrado"));
+        Evento evento = eventoRepository.buscar(id);
 
         Evento.StatusEvento novoStatus = request.status();
         Evento.StatusEvento statusAtual = evento.getStatus();
@@ -565,7 +530,7 @@ public class EventoService {
                 "status=" + novoStatus + "; observacao=" + eventoAtualizado.getObservacaoCaex(),
                 "Mudança de status do evento " + eventoAtualizado.getTitulo());
 
-        // Avisa quem responde pelo evento (membros ativos da liga e quem o criou)
+        // Avisa quem responde pelo evento (membros ativos da entidade e quem o criou)
         if (decisaoCaex) {
 
             String mensagem = switch (novoStatus) {
@@ -606,91 +571,6 @@ public class EventoService {
                 : evento.getDataFim().plusDays(1).atStartOfDay();
 
         return fim.isBefore(LocalDateTime.now());
-    }
-
-    // Valida os campos obrigatórios do evento
-    private void validarCamposEvento(Evento evento) {
-
-        // Proponente
-        if (isVazio(evento.getProponenteNome())
-                || isVazio(evento.getProponenteCpf())
-                || isVazio(evento.getProponenteEmail())
-                || isVazio(evento.getProponenteTelefone())
-                || isVazio(evento.getProponenteMiniCurriculo())) {
-
-            throw new IllegalArgumentException(
-                    "Nome, CPF, e-mail, telefone e mini currículo do proponente são obrigatórios");
-        }
-
-        // Informações do evento
-        if (isVazio(evento.getTitulo())
-                || isVazio(evento.getCaracterizacaoAtividade())
-                || isVazio(evento.getApresentacao())
-                || isVazio(evento.getObjetivoGeral())
-                || isVazio(evento.getObjetivosEspecificos())
-                || isVazio(evento.getPublicoAlvo())
-                || isVazio(evento.getEspecificacaoEspaco())
-                || isVazio(evento.getDiasHorarios())
-                || isVazio(evento.getProgramacao())) {
-
-            throw new IllegalArgumentException(
-                    "Título, caracterização, apresentação, objetivos, público-alvo, "
-                    + "especificação do espaço, dias e horários e programação são obrigatórios");
-        }
-
-        if (evento.getTipoLocal() == null
-                || evento.getEspacoRealizacao() == null
-                || evento.getFaixaVagas() == null) {
-
-            throw new IllegalArgumentException(
-                    "Local, espaço para realização e vagas são obrigatórios");
-        }
-
-        // Limites das colunas da tabela "eventos"
-        validarTamanho(evento.getTitulo(), 150, "O título");
-        validarTamanho(evento.getDescricao(), 2000, "A descrição");
-        validarTamanho(evento.getLocal(), 150, "O local");
-        validarTamanho(evento.getModalidade(), 30, "A modalidade");
-
-        if (evento.getCategoria() == null || evento.getCategoria().getId() == null) {
-            throw new IllegalArgumentException("A categoria é obrigatória");
-        }
-
-        LocalDateTime inicio = evento.getDataInicio()
-                .atTime(evento.getHoraInicio());
-        LocalDateTime fim = evento.getDataFim()
-                .atTime(evento.getHoraFim());
-
-        if (!fim.isAfter(inicio)) {
-            throw new IllegalArgumentException(
-                    "O término do evento deve ser posterior ao início");
-        }
-
-        // Investimento
-        if (evento.getTipoInvestimento() == null) {
-            throw new IllegalArgumentException(
-                    "Informe se o evento é gratuito ou pago");
-        }
-
-        if (evento.getTipoInvestimento() == Evento.TipoInvestimento.PAGO) {
-
-            if (evento.getValor() == null
-                    || evento.getValor().compareTo(BigDecimal.ZERO) <= 0) {
-
-                throw new IllegalArgumentException(
-                        "O valor deve ser maior que zero para eventos pagos");
-            }
-
-        } else {
-            // Evento gratuito não guarda valor
-            evento.setValor(null);
-        }
-
-        // LGPD
-        if (!evento.isAutorizacaoLgpd()) {
-            throw new IllegalArgumentException(
-                    "É necessário autorizar o tratamento dos dados (LGPD)");
-        }
     }
 
     // Copia os campos editáveis do formulário para o evento existente
@@ -749,13 +629,6 @@ public class EventoService {
 
     private boolean isVazio(String valor) {
         return valor == null || valor.isBlank();
-    }
-
-    private void validarTamanho(String valor, int maximo, String campo) {
-        if (valor != null && valor.length() > maximo) {
-            throw new IllegalArgumentException(
-                    campo + " deve ter no máximo " + maximo + " caracteres");
-        }
     }
 
     // Eventos aprovados que acontecem em um dia

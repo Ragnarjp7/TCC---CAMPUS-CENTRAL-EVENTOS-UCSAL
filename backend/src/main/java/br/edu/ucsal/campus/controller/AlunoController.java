@@ -7,6 +7,7 @@ import br.edu.ucsal.campus.dto.DTOInscricaoResponse;
 import br.edu.ucsal.campus.model.enums.SituacaoAcademica;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 import br.edu.ucsal.campus.service.AlunoService;
+import br.edu.ucsal.campus.service.GestaoAlunoService;
 import br.edu.ucsal.campus.service.InscricaoService;
 
 import org.springframework.http.HttpStatus;
@@ -14,7 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 import jakarta.validation.Valid;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,39 +25,45 @@ import java.util.List;
 public class AlunoController {
 
     private final AlunoService alunoService;
+    private final GestaoAlunoService gestaoAlunoService;
     private final InscricaoService inscricaoService;
 
     public AlunoController(
             AlunoService alunoService,
+            GestaoAlunoService gestaoAlunoService,
             InscricaoService inscricaoService) {
 
         this.alunoService = alunoService;
+        this.gestaoAlunoService = gestaoAlunoService;
         this.inscricaoService = inscricaoService;
     }
 
+    // ---------- Gestão pela moderação: Admin/CAEX (todos) e coordenador (cursos que coordena) ----------
+
     @GetMapping
-    public ResponseEntity<List<DTOAlunoResponse>> listarTodos() {
-        return ResponseEntity.ok(alunoService.listarTodos());
+    public ResponseEntity<List<DTOAlunoResponse>> listar(
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+
+        return ResponseEntity.ok(gestaoAlunoService.listar(usuario));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<DTOAlunoResponse> buscarPorId(
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        return ResponseEntity.ok(alunoService.buscarPorId(id));
+        return ResponseEntity.ok(gestaoAlunoService.buscar(id, usuario));
     }
 
-    // Cadastro de aluno: CAEX/ADMIN (qualquer curso) ou coordenador (próprio curso)
     @PostMapping
     public ResponseEntity<DTOAlunoResponse> criar(
             @RequestBody DTOAlunoRequest aluno,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(alunoService.criar(aluno, usuario));
+                .body(gestaoAlunoService.criar(aluno, usuario));
     }
 
-    // Atualiza a situação acadêmica de um aluno (CAEX ou ADMIN)
     @PatchMapping("/{id}/situacao-academica")
     public ResponseEntity<DTOAlunoResponse> atualizarSituacaoAcademica(
             @PathVariable Long id,
@@ -65,27 +71,19 @@ public class AlunoController {
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
         return ResponseEntity.ok(
-                alunoService.atualizarSituacaoAcademica(
-                        id,
-                        novaSituacao,
-                        usuario
-                )
-        );
+                gestaoAlunoService.atualizarSituacaoAcademica(id, novaSituacao, usuario));
     }
 
-    // Consulta inscrições de outro aluno (somente CAEX ou ADMIN)
     @GetMapping("/{id}/inscricoes")
     public ResponseEntity<List<DTOInscricaoResponse>> listarInscricoes(
             @PathVariable Long id,
             @AuthenticationPrincipal UsuarioAutenticado usuario) {
 
-        if (usuario == null || !usuario.isGestaoInstitucional()) {
-            throw new AccessDeniedException(
-                    "Você não tem permissão para consultar as inscrições deste aluno");
-        }
-
+        gestaoAlunoService.exigirModeracao(id, usuario);
         return ResponseEntity.ok(inscricaoService.listarPorAluno(id));
     }
+
+    // ---------- Perfil do próprio aluno ----------
 
     // Perfil do aluno logado
     @GetMapping("/me")

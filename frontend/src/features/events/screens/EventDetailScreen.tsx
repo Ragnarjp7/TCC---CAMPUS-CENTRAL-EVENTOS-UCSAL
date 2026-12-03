@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -24,11 +24,13 @@ import { Button, ImgSlot } from "@/shared/components/ui";
 import { colors } from "@/shared/theme/colors";
 import type { RootScreenProps } from "@/navigation/types";
 import { DateBadge } from "../components/DateBadge";
-import { StatusBadge } from "../components/StatusBadge";
+import { StatusBadge } from "@/features/review/components/StatusBadge";
 import { EVENT_STATUS } from "../status";
+import { EventSchedule, LocalDateTime } from "../dates";
 import { useEnrollment } from "../hooks/useEnrollment";
 import { useEvent } from "../hooks/useEvent";
 import type { CampusEvent, EventMonth } from "../types";
+import { showDialog } from "@/shared/components/dialog";
 
 const MONTH_NAMES: Record<EventMonth, string> = {
   JAN: "janeiro",
@@ -47,16 +49,10 @@ const MONTH_NAMES: Record<EventMonth, string> = {
 // Eventos do modo mock não têm data completa
 const FALLBACK_YEAR = 2026;
 
-const eventYear = (e: CampusEvent) => (e.startsAt ? Number(e.startsAt.slice(0, 4)) : FALLBACK_YEAR);
+const eventYear = (e: CampusEvent) => LocalDateTime.parse(e.startsAt)?.year ?? FALLBACK_YEAR;
 
-/** Compara a data de fim (horário local, sem fuso) com agora. */
-const hasEnded = (e: CampusEvent) => {
-  if (!e.endsAt) return false;
-  const [date, time = "00:00"] = e.endsAt.split("T");
-  const [y, m, d] = date.split("-").map(Number);
-  const [hh, mm] = time.split(":").map(Number);
-  return new Date(y, m - 1, d, hh, mm).getTime() < Date.now();
-};
+/** Compara o término (horário local, sem fuso) com agora. */
+const hasEnded = (e: CampusEvent) => EventSchedule.fromIso(e.startsAt, e.endsAt).hasEnded();
 
 interface InfoRowProps {
   Icon: LucideIcon;
@@ -138,7 +134,7 @@ const EnrollFooter = ({ event, onSignIn, onOpenReview }: EnrollFooterProps) => {
   const enrollment = useEnrollment(event.id);
 
   const confirmCancel = () =>
-    Alert.alert("Cancelar inscrição", `Deseja cancelar sua inscrição em "${event.title}"?`, [
+    showDialog("Cancelar inscrição", `Deseja cancelar sua inscrição em "${event.title}"?`, [
       { text: "Voltar", style: "cancel" },
       { text: "Cancelar inscrição", style: "destructive", onPress: enrollment.cancel },
     ]);
@@ -148,7 +144,7 @@ const EnrollFooter = ({ event, onSignIn, onOpenReview }: EnrollFooterProps) => {
     return (
       <View testID="event-detail-not-approved" className="gap-2">
         <View className="flex-row items-center justify-center gap-2">
-          <StatusBadge testID="event-detail-status" status={event.status} />
+          <StatusBadge testID="event-detail-status" badge={EVENT_STATUS[event.status]} />
           <Text className="flex-shrink text-xs text-slate-500">{EVENT_STATUS[event.status].hint}</Text>
         </View>
         <Button

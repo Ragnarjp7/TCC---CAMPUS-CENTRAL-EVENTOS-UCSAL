@@ -4,13 +4,13 @@ import br.edu.ucsal.campus.dto.DTOCargoRequest;
 import br.edu.ucsal.campus.exception.ConflitoException;
 import br.edu.ucsal.campus.exception.NaoEncontradoException;
 import br.edu.ucsal.campus.model.Cargo;
-import br.edu.ucsal.campus.model.Liga;
-import br.edu.ucsal.campus.model.MembroLiga;
+import br.edu.ucsal.campus.model.EntidadeEstudantil;
+import br.edu.ucsal.campus.model.MembroEntidade;
 import br.edu.ucsal.campus.model.enums.Permissao;
 import br.edu.ucsal.campus.repository.CargoRepository;
-import br.edu.ucsal.campus.repository.LigaRepository;
-import br.edu.ucsal.campus.repository.MembroLigaRepository;
-import br.edu.ucsal.campus.security.AutorizacaoLiga;
+import br.edu.ucsal.campus.repository.EntidadeEstudantilRepository;
+import br.edu.ucsal.campus.repository.MembroEntidadeRepository;
+import br.edu.ucsal.campus.security.AutorizacaoEntidade;
 import br.edu.ucsal.campus.security.UsuarioAutenticado;
 
 import org.springframework.security.access.AccessDeniedException;
@@ -22,10 +22,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * RF23 - Cargos das ligas.
+ * RF23 - Cargos das entidades.
  *
  * Regras contra escalada de privilégio entre alunos:
- * - só gerencia cargos quem tem GERENCIAR_CARGOS na liga;
+ * - só gerencia cargos quem tem GERENCIAR_CARGOS na entidade;
  * - ninguém concede uma permissão que o próprio cargo não tem (a presidência tem todas);
  * - o cargo de presidência é protegido: não é criado, editado, excluído nem atribuído por aqui;
  * - CRIAR_EVENTO é exclusivo da presidência (RF27);
@@ -37,37 +37,36 @@ public class CargoService {
     private static final int TAMANHO_MAXIMO_NOME = 80;
 
     private final CargoRepository cargoRepository;
-    private final LigaRepository ligaRepository;
-    private final MembroLigaRepository membroLigaRepository;
-    private final AutorizacaoLiga autorizacaoLiga;
+    private final EntidadeEstudantilRepository entidadeEstudantilRepository;
+    private final MembroEntidadeRepository membroEntidadeRepository;
+    private final AutorizacaoEntidade autorizacaoEntidade;
     private final AuditoriaService auditoriaService;
 
     public CargoService(
             CargoRepository cargoRepository,
-            LigaRepository ligaRepository,
-            MembroLigaRepository membroLigaRepository,
-            AutorizacaoLiga autorizacaoLiga,
+            EntidadeEstudantilRepository entidadeEstudantilRepository,
+            MembroEntidadeRepository membroEntidadeRepository,
+            AutorizacaoEntidade autorizacaoEntidade,
             AuditoriaService auditoriaService) {
 
         this.cargoRepository = cargoRepository;
-        this.ligaRepository = ligaRepository;
-        this.membroLigaRepository = membroLigaRepository;
-        this.autorizacaoLiga = autorizacaoLiga;
+        this.entidadeEstudantilRepository = entidadeEstudantilRepository;
+        this.membroEntidadeRepository = membroEntidadeRepository;
+        this.autorizacaoEntidade = autorizacaoEntidade;
         this.auditoriaService = auditoriaService;
     }
 
-    // RF23 - Cria um novo cargo na liga
+    // RF23 - Cria um novo cargo na entidade
     @Transactional
     public Cargo criar(
-            Long ligaId,
+            Long entidadeId,
             DTOCargoRequest request,
             UsuarioAutenticado usuario) {
 
-        MembroLiga gestor = exigirGestorDeCargos(ligaId, usuario);
+        MembroEntidade gestor = exigirGestorDeCargos(entidadeId, usuario);
         validarRequest(request);
 
-        Liga liga = ligaRepository.findById(ligaId)
-                .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
+        EntidadeEstudantil entidade = entidadeEstudantilRepository.buscar(entidadeId);
 
         String nome = request.nome().trim();
         Set<Permissao> permissoes = permissoesDe(request);
@@ -75,13 +74,13 @@ public class CargoService {
         validarNomeNaoReservado(nome);
         validarPermissoesConcedidas(gestor, permissoes);
 
-        if (cargoRepository.existsByLigaIdAndNomeIgnoreCase(ligaId, nome)) {
-            throw new ConflitoException("Já existe um cargo com esse nome nesta liga");
+        if (cargoRepository.existsByEntidadeIdAndNomeIgnoreCase(entidadeId, nome)) {
+            throw new ConflitoException("Já existe um cargo com esse nome nesta entidade");
         }
 
         Cargo cargo = new Cargo();
         cargo.setNome(nome);
-        cargo.setLiga(liga);
+        cargo.setEntidade(entidade);
         cargo.setPermissoes(permissoes);
 
         Cargo cargoSalvo = cargoRepository.save(cargo);
@@ -93,7 +92,7 @@ public class CargoService {
                 cargoSalvo.getId(),
                 null,
                 descrever(cargoSalvo),
-                "Criação do cargo na liga " + liga.getNome());
+                "Criação do cargo na entidade " + entidade.getNome());
 
         return cargoSalvo;
     }
@@ -101,15 +100,15 @@ public class CargoService {
     // RF23 - Edita um cargo existente
     @Transactional
     public Cargo atualizar(
-            Long ligaId,
+            Long entidadeId,
             Long cargoId,
             DTOCargoRequest request,
             UsuarioAutenticado usuario) {
 
-        MembroLiga gestor = exigirGestorDeCargos(ligaId, usuario);
+        MembroEntidade gestor = exigirGestorDeCargos(entidadeId, usuario);
         validarRequest(request);
 
-        Cargo cargo = buscarCargoDaLiga(cargoId, ligaId);
+        Cargo cargo = buscarCargoDaEntidade(cargoId, entidadeId);
         String nome = request.nome().trim();
         Set<Permissao> novasPermissoes = permissoesDe(request);
 
@@ -117,8 +116,8 @@ public class CargoService {
         validarNomeNaoReservado(nome);
         validarPermissoesConcedidas(gestor, novasPermissoes);
 
-        if (cargoRepository.existsByLigaIdAndNomeIgnoreCaseAndIdNot(ligaId, nome, cargoId)) {
-            throw new ConflitoException("Já existe outro cargo com esse nome nesta liga");
+        if (cargoRepository.existsByEntidadeIdAndNomeIgnoreCaseAndIdNot(entidadeId, nome, cargoId)) {
+            throw new ConflitoException("Já existe outro cargo com esse nome nesta entidade");
         }
 
         String valoresAnteriores = descrever(cargo);
@@ -135,7 +134,7 @@ public class CargoService {
                 cargoSalvo.getId(),
                 valoresAnteriores,
                 descrever(cargoSalvo),
-                "Atualização do cargo na liga " + cargoSalvo.getLiga().getNome());
+                "Atualização do cargo na entidade " + cargoSalvo.getEntidade().getNome());
 
         return cargoSalvo;
     }
@@ -143,23 +142,23 @@ public class CargoService {
     // RF23 - Exclui um cargo sem vínculos com membros
     @Transactional
     public void excluir(
-            Long ligaId,
+            Long entidadeId,
             Long cargoId,
             UsuarioAutenticado usuario) {
 
-        MembroLiga gestor = exigirGestorDeCargos(ligaId, usuario);
+        MembroEntidade gestor = exigirGestorDeCargos(entidadeId, usuario);
 
-        Cargo cargo = buscarCargoDaLiga(cargoId, ligaId);
+        Cargo cargo = buscarCargoDaEntidade(cargoId, entidadeId);
         validarCargoGerenciavel(gestor, cargo);
 
-        if (membroLigaRepository.existsByCargoId(cargoId)) {
+        if (membroEntidadeRepository.existsByCargoId(cargoId)) {
             throw new ConflitoException(
                     "Não é possível excluir este cargo, pois existem membros "
                             + "vinculados a ele. Remova os vínculos antes de tentar novamente");
         }
 
         String valoresAnteriores = descrever(cargo);
-        String nomeLiga = cargo.getLiga().getNome();
+        String nomeEntidade = cargo.getEntidade().getNome();
 
         cargoRepository.delete(cargo);
 
@@ -170,33 +169,33 @@ public class CargoService {
                 cargoId,
                 valoresAnteriores,
                 null,
-                "Exclusão do cargo da liga " + nomeLiga);
+                "Exclusão do cargo da entidade " + nomeEntidade);
     }
 
-    // Lista os cargos de uma liga
+    // Lista os cargos de uma entidade
     @Transactional(readOnly = true)
-    public List<Cargo> listar(Long ligaId) {
+    public List<Cargo> listar(Long entidadeId) {
 
-        if (!ligaRepository.existsById(ligaId)) {
-            throw new NaoEncontradoException("Liga não encontrada");
+        if (!entidadeEstudantilRepository.existsById(entidadeId)) {
+            throw new NaoEncontradoException("Entidade estudantil não encontrada");
         }
 
-        return cargoRepository.findByLigaId(ligaId);
+        return cargoRepository.findByEntidadeId(entidadeId);
     }
 
     // RF23 - Atribui um cargo a um membro ativo
     @Transactional
-    public MembroLiga atribuirCargo(
-            Long ligaId,
+    public MembroEntidade atribuirCargo(
+            Long entidadeId,
             Long membroId,
             Long cargoId,
             UsuarioAutenticado usuario) {
 
-        MembroLiga gestor = exigirGestorDeCargos(ligaId, usuario);
+        MembroEntidade gestor = exigirGestorDeCargos(entidadeId, usuario);
 
-        MembroLiga membro = membroLigaRepository.findById(membroId)
-                .filter(m -> m.pertenceA(ligaId))
-                .orElseThrow(() -> new NaoEncontradoException("Membro não encontrado nesta liga"));
+        MembroEntidade membro = membroEntidadeRepository.findById(membroId)
+                .filter(m -> m.pertenceA(entidadeId))
+                .orElseThrow(() -> new NaoEncontradoException("Membro não encontrado nesta entidade"));
 
         if (!membro.isAtivo()) {
             throw new ConflitoException("Somente membros ativos podem receber cargos");
@@ -208,11 +207,11 @@ public class CargoService {
                             + "o próprio cargo, o da presidência ou o de quem tem permissões que você não tem");
         }
 
-        Cargo cargo = buscarCargoDaLiga(cargoId, ligaId);
+        Cargo cargo = buscarCargoDaEntidade(cargoId, entidadeId);
 
         if (cargo.isPresidencia()) {
             throw new AccessDeniedException(
-                    "O cargo de presidência não pode ser atribuído pelos membros da liga");
+                    "O cargo de presidência não pode ser atribuído pelos membros da entidade");
         }
 
         validarPermissoesConcedidas(gestor, cargo.getPermissoes());
@@ -223,43 +222,43 @@ public class CargoService {
 
         membro.setCargo(cargo);
 
-        MembroLiga membroSalvo = membroLigaRepository.save(membro);
+        MembroEntidade membroSalvo = membroEntidadeRepository.save(membro);
 
         auditoriaService.registrar(
                 usuario,
                 "ATRIBUIR_CARGO",
-                "MEMBRO_LIGA",
+                "MEMBRO_ENTIDADE",
                 membroSalvo.getId(),
                 valoresAnteriores,
                 "cargoId=" + cargo.getId() + "; cargoNome=" + cargo.getNome(),
-                "Alteração de cargo de membro da liga " + membro.getLiga().getNome());
+                "Alteração de cargo de membro da entidade " + membro.getEntidade().getNome());
 
         return membroSalvo;
     }
 
     // ---------- Regras ----------
 
-    private MembroLiga exigirGestorDeCargos(Long ligaId, UsuarioAutenticado usuario) {
-        return autorizacaoLiga.exigirPermissao(
-                usuario, ligaId, Permissao.GERENCIAR_CARGOS, "gerenciar cargos");
+    private MembroEntidade exigirGestorDeCargos(Long entidadeId, UsuarioAutenticado usuario) {
+        return autorizacaoEntidade.exigirPermissao(
+                usuario, entidadeId, Permissao.GERENCIAR_CARGOS, "gerenciar cargos");
     }
 
-    private Cargo buscarCargoDaLiga(Long cargoId, Long ligaId) {
+    private Cargo buscarCargoDaEntidade(Long cargoId, Long entidadeId) {
         return cargoRepository.findById(cargoId)
-                .filter(c -> c.pertenceA(ligaId))
-                .orElseThrow(() -> new NaoEncontradoException("Cargo não encontrado nesta liga"));
+                .filter(c -> c.pertenceA(entidadeId))
+                .orElseThrow(() -> new NaoEncontradoException("Cargo não encontrado nesta entidade"));
     }
 
-    // A presidência é criada na aprovação da liga e não pode ser duplicada
+    // A presidência é criada na aprovação da entidade e não pode ser duplicada
     private void validarNomeNaoReservado(String nome) {
         if (Cargo.isNomeDaPresidencia(nome)) {
             throw new ConflitoException(
-                    "O nome '" + Cargo.NOME_PRESIDENCIA + "' é reservado ao cargo de presidência da liga");
+                    "O nome '" + Cargo.NOME_PRESIDENCIA + "' é reservado ao cargo de presidência da entidade");
         }
     }
 
     // Não mexe na presidência nem em cargos com permissões que o gestor não tem
-    private void validarCargoGerenciavel(MembroLiga gestor, Cargo cargo) {
+    private void validarCargoGerenciavel(MembroEntidade gestor, Cargo cargo) {
         if (cargo.isPresidencia()) {
             throw new AccessDeniedException("O cargo de presidência não pode ser alterado nem excluído");
         }
@@ -270,10 +269,10 @@ public class CargoService {
         }
     }
 
-    private void validarPermissoesConcedidas(MembroLiga gestor, Set<Permissao> permissoes) {
+    private void validarPermissoesConcedidas(MembroEntidade gestor, Set<Permissao> permissoes) {
         if (permissoes.contains(Permissao.CRIAR_EVENTO)) {
             throw new ConflitoException(
-                    "A permissão CRIAR_EVENTO é exclusiva da presidência da liga");
+                    "A permissão CRIAR_EVENTO é exclusiva da presidência da entidade");
         }
 
         if (!gestor.podeConceder(permissoes)) {

@@ -2,9 +2,8 @@ import { apiRequest } from "@/shared/api/client";
 import { isMockApi } from "@/shared/api/config";
 import { ApiError } from "@/shared/api/errors";
 import { tokenStorage } from "@/shared/storage/tokenStorage";
-import type { AuthUser, LeagueMembership, LoginResponse, LoginResponseDTO, MeResponseDTO, Papel } from "../types";
-
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+import { delay } from "@/shared/api/mock";
+import type { AuthUser, GroupMembership, LoginResponse, LoginResponseDTO, MeResponseDTO, Poder } from "../types";
 
 export function toAuthUser(dto: MeResponseDTO): AuthUser {
   return {
@@ -12,21 +11,24 @@ export function toAuthUser(dto: MeResponseDTO): AuthUser {
     name: dto.nome,
     email: dto.email,
     papeis: dto.papeis ?? [],
-    leagues: (dto.ligas ?? []).map((l) => ({
-      leagueId: l.ligaId,
-      leagueName: l.ligaNome,
+    groups: (dto.entidades ?? []).map((l) => ({
+      groupId: l.entidadeId,
+      groupName: l.entidadeNome,
+      groupType: l.entidadeTipo ?? "OUTRA",
       roleId: l.cargoId,
       roleName: l.cargoNome,
       permissions: l.permissoes ?? [],
     })),
+    courses: (dto.cursos ?? []).map((c) => ({ courseId: c.cursoId, courseName: c.cursoNome, link: c.vinculo })),
+    poderes: dto.poderes ?? [],
   };
 }
 
 // --- Modo mock: o usuário digitado escolhe o perfil (espelha a carga inicial do backend) ---
 
 const MOCK_TOKEN_PREFIX = "mock-jwt.";
-const MOCK_LEAGUE = { leagueId: 1, leagueName: "Liga Acadêmica de Tecnologia" };
-const ALL_PERMISSIONS: LeagueMembership["permissions"] = [
+const MOCK_GROUP = { groupId: 1, groupName: "Liga Acadêmica de Tecnologia", groupType: "LIGA_ACADEMICA" as const };
+const ALL_PERMISSIONS: GroupMembership["permissions"] = [
   "CRIAR_EVENTO",
   "EDITAR_EVENTO",
   "VER_INSCRITOS",
@@ -37,20 +39,49 @@ const ALL_PERMISSIONS: LeagueMembership["permissions"] = [
   "GERENCIAR_CARGOS",
 ];
 
-const MOCK_PROFILES: Record<string, Pick<AuthUser, "papeis" | "leagues">> = {
-  admin: { papeis: ["ADMIN"], leagues: [] },
-  caex: { papeis: ["CAEX"], leagues: [] },
-  estagio: { papeis: ["CEPRO"], leagues: [] },
-  professor: { papeis: ["PROFESSOR"], leagues: [] },
-  coordenador: { papeis: ["PROFESSOR", "COORDENADOR"], leagues: [] },
+const MOCK_COURSE = { courseId: 1, courseName: "Engenharia de Software" };
+const AS_STUDENT = [{ ...MOCK_COURSE, link: "ALUNO" as const }];
+
+// Poderes como o backend calcula para cada perfil (filhas de Moderacao): o app só os lê
+const INSTITUTIONAL: Poder[] = [
+  "GERIR_ALUNOS",
+  "GERIR_ENTIDADES",
+  "TRANSFERIR_LIDERANCA",
+  "MODERAR_PUBLICACOES",
+  "ANALISAR_EVENTOS",
+  "SOLICITAR_AJUSTES_ENTIDADE",
+  "GERIR_CATEGORIAS",
+];
+const COORDINATION: Poder[] = ["GERIR_ALUNOS", "GERIR_ENTIDADES", "TRANSFERIR_LIDERANCA", "MODERAR_PUBLICACOES"];
+
+type MockProfile = Pick<AuthUser, "papeis" | "groups" | "courses" | "poderes">;
+
+const MOCK_PROFILES: Record<string, MockProfile> = {
+  admin: { papeis: ["ADMIN"], groups: [], courses: [], poderes: INSTITUTIONAL },
+  caex: { papeis: ["CAEX"], groups: [], courses: [], poderes: INSTITUTIONAL },
+  estagio: { papeis: ["CEPRO"], groups: [], courses: [], poderes: [] },
+  professor: { papeis: ["PROFESSOR"], groups: [], courses: [], poderes: [] },
+  coordenador: {
+    papeis: ["PROFESSOR", "COORDENADOR"],
+    groups: [],
+    courses: [{ ...MOCK_COURSE, link: "COORDENADOR" }],
+    poderes: COORDINATION,
+  },
   presidente: {
     papeis: ["ALUNO"],
-    leagues: [{ ...MOCK_LEAGUE, roleId: 1, roleName: "Presidente", permissions: ALL_PERMISSIONS }],
+    groups: [{ ...MOCK_GROUP, roleId: 1, roleName: "Presidente", permissions: ALL_PERMISSIONS }],
+    courses: AS_STUDENT,
+    poderes: ["TRANSFERIR_LIDERANCA"],
   },
-  ligante: { papeis: ["ALUNO"], leagues: [{ ...MOCK_LEAGUE, roleId: null, roleName: null, permissions: [] }] },
+  membro: {
+    papeis: ["ALUNO"],
+    groups: [{ ...MOCK_GROUP, roleId: null, roleName: null, permissions: [] }],
+    courses: AS_STUDENT,
+    poderes: [],
+  },
 };
 
-const DEFAULT_MOCK_PROFILE = { papeis: ["ALUNO"] as Papel[], leagues: [] };
+const DEFAULT_MOCK_PROFILE: MockProfile = { papeis: ["ALUNO"], groups: [], courses: AS_STUDENT, poderes: [] };
 
 const mockUser = (username: string): AuthUser => ({
   id: 1,
@@ -90,4 +121,14 @@ export async function fetchCurrentUser(): Promise<AuthUser> {
     return mockUser(token.slice(MOCK_TOKEN_PREFIX.length));
   }
   return toAuthUser(await apiRequest<MeResponseDTO>("/auth/me"));
+}
+
+/** PATCH /auth/senha. Senha atual errada volta 400 com a mensagem do backend (não encerra a sessão). */
+export async function changePassword(current: string, next: string): Promise<void> {
+  if (isMockApi) {
+    await delay(600);
+    if (current === next) throw new ApiError("client", 400, "A nova senha precisa ser diferente da atual");
+    return;
+  }
+  await apiRequest<void>("/auth/senha", { method: "PATCH", body: { senhaAtual: current, novaSenha: next } });
 }

@@ -13,7 +13,7 @@ import { SubmissionCard } from "@/features/events/components/SubmissionCard";
 import { useReviewQueue } from "@/features/events/hooks/useSubmissions";
 import { PostSubmissionCard } from "@/features/posts/components/PostSubmissionCard";
 import { usePostQueue } from "@/features/posts/hooks/usePosts";
-import type { PostStatus } from "@/features/posts/types";
+import type { ReviewStatus } from "../types";
 
 const KINDS: SegmentedItem<SubmissionKind>[] = [
   { value: "event", label: "Eventos", icon: CalendarDays },
@@ -23,7 +23,7 @@ const KINDS: SegmentedItem<SubmissionKind>[] = [
 const TABS = ["Pendentes", "Ajustes", "Aprovados", "Rejeitados"] as const;
 type Tab = (typeof TABS)[number];
 
-const TAB_STATUS: Record<Tab, PostStatus> = {
+const TAB_STATUS: Record<Tab, ReviewStatus> = {
   Pendentes: "AGUARDANDO_ANALISE",
   Ajustes: "AJUSTES_SOLICITADOS",
   Aprovados: "APROVADO",
@@ -45,7 +45,7 @@ const EMPTY_MESSAGE: Record<SubmissionKind, Record<Tab, string>> = {
   },
 };
 
-/** RF29 - Fila da CAEX: eventos e publicações enviados por ligas, professores e coordenadores, por situação. */
+/** RF29 - Fila da CAEX: eventos e publicações enviados por entidades, professores e coordenadores, por situação. */
 export default function ReviewQueueScreen({ navigation, route }: RootScreenProps<"ReviewQueue">) {
   const [kind, setKind] = useState<SubmissionKind>(route.params?.tab ?? "event");
   const [tab, setTab] = useState<Tab>("Pendentes");

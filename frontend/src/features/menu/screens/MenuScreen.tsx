@@ -24,6 +24,8 @@ import {
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { can } from "@/features/auth/permissions";
 import { getRoleLabel } from "@/features/auth/roles";
+import { Avatar } from "@/features/profile/components/Avatar";
+import { useStudentProfile } from "@/features/profile/hooks/useStudentProfile";
 import type { RootScreenProps } from "@/navigation/types";
 import { colors } from "@/shared/theme/colors";
 
@@ -77,6 +79,8 @@ const MenuRow = ({ item, last }: { item: MenuItem; last: boolean }) => {
 
 export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
   const { user, signOut } = useAuth();
+  const canEditProfile = can(user, "profile:edit");
+  const photoUrl = useStudentProfile().data?.photoUrl;
 
   const openPlaceholder = (title: string) => () => navigation.navigate("Placeholder", { title });
 
@@ -91,8 +95,13 @@ export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
   const settingsItems: MenuItem[] = user
     ? [
         { key: "certificates", label: "Certificados", icon: Award, onPress: () => navigation.navigate("Certificates") },
-        { key: "profile", label: "Gerenciar Perfil", icon: UserCog, onPress: () => navigation.navigate("Main", { screen: "Perfil" }) },
-        { key: "security", label: "Senha e Segurança", icon: Lock, onPress: openPlaceholder("Senha e Segurança") },
+        {
+          key: "profile",
+          label: "Gerenciar Perfil",
+          icon: UserCog,
+          onPress: () => (canEditProfile ? navigation.navigate("EditProfile") : navigation.navigate("Main", { screen: "Perfil" })),
+        },
+        { key: "security", label: "Senha e Segurança", icon: Lock, onPress: () => navigation.navigate("Security") },
         { key: "notifications", label: "Notificações", icon: Bell, onPress: () => navigation.navigate("Main", { screen: "Notificações" }) },
         accessibilityItem,
       ]
@@ -100,7 +109,7 @@ export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
 
   // RF27 (criar e acompanhar eventos) e RF29 (análise pela CAEX), conforme o perfil
   const eventItems: MenuItem[] = [
-    ...(can(user, "event:review")
+    ...(can(user, "event:review") || can(user, "post:review")
       ? [{ key: "review", label: "Análise da CAEX", icon: ClipboardCheck, onPress: () => navigation.navigate("ReviewQueue") }]
       : []),
     ...(can(user, "event:create") || can(user, "post:create")
@@ -143,9 +152,13 @@ export default function MenuScreen({ navigation }: RootScreenProps<"Menu">) {
             onPress={() => navigation.navigate("Main", { screen: "Perfil" })}
             className="flex-row items-center gap-4 rounded-2xl bg-brand p-4"
           >
-            <View className="size-16 items-center justify-center rounded-full bg-white/20">
-              <User size={32} color={colors.white} />
-            </View>
+            {photoUrl ? (
+              <Avatar testID="menu-profile-avatar" name={user.name} photoUrl={photoUrl} className="size-16 border-2 border-white/40" />
+            ) : (
+              <View className="size-16 items-center justify-center rounded-full bg-white/20">
+                <User size={32} color={colors.white} />
+              </View>
+            )}
             <View className="flex-1">
               <Text testID="menu-profile-name" className="text-lg font-bold text-white" numberOfLines={1}>{user.name}</Text>
               <Text testID="menu-profile-role" className="text-xs text-white/70" numberOfLines={1}>{getRoleLabel(user)}</Text>
