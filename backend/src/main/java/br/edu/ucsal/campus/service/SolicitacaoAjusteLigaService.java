@@ -64,7 +64,7 @@ public class SolicitacaoAjusteLigaService {
                     "A descrição dos ajustes não pode ultrapassar 10.000 caracteres");
         }
 
-        Liga liga = ligaRepository.findById(ligaId)
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(ligaId)
                 .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 
@@ -218,7 +218,7 @@ public class SolicitacaoAjusteLigaService {
 
         UsuarioAutenticado.exigir(usuario);
 
-        Liga liga = ligaRepository.findById(ligaId)
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(ligaId)
                 .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 

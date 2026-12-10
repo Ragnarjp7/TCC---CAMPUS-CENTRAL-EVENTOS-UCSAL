@@ -67,7 +67,7 @@ public class MembroLigaService {
 
         validarSituacaoAcademica(aluno);
 
-        Liga liga = ligaRepository.findById(ligaId)
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(ligaId)
                 .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
 
         if (!liga.isAprovada()) {

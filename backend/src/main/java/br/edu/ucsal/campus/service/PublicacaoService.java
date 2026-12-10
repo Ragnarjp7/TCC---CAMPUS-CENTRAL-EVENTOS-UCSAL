@@ -337,7 +337,7 @@ public class PublicacaoService {
                     "Informe a liga responsável pela publicação");
         }
 
-        Liga liga = ligaRepository.findById(ligaId)
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(ligaId)
                 .orElseThrow(() -> new NaoEncontradoException(
                         "Liga não encontrada"));
 

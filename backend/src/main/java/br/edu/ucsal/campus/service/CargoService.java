@@ -66,7 +66,7 @@ public class CargoService {
         MembroLiga gestor = exigirGestorDeCargos(ligaId, usuario);
         validarRequest(request);
 
-        Liga liga = ligaRepository.findById(ligaId)
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(ligaId)
                 .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
 
         String nome = request.nome().trim();
@@ -177,7 +177,7 @@ public class CargoService {
     @Transactional(readOnly = true)
     public List<Cargo> listar(Long ligaId) {
 
-        if (!ligaRepository.existsById(ligaId)) {
+        if (!ligaRepository.existsByIdAndAtivaTrue(ligaId)) {
             throw new NaoEncontradoException("Liga não encontrada");
         }
 

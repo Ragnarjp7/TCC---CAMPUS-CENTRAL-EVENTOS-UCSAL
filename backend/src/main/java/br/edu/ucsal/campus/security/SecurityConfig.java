@@ -100,6 +100,16 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/ligas/pendentes").hasRole("COORDENADOR")
                 .requestMatchers(HttpMethod.PUT, "/ligas/*/aprovar", "/ligas/*/rejeitar").hasRole("COORDENADOR")
                 .requestMatchers(HttpMethod.POST, "/ligas/*/solicitar-participacao").hasRole("ALUNO")
+                .requestMatchers(HttpMethod.DELETE, "/ligas/*").hasRole("COORDENADOR")
+
+                // RF08 - disponibilidade semanal do próprio aluno
+                .requestMatchers("/disponibilidades/me", "/disponibilidades/me/**").hasRole("ALUNO")
+
+                // RF44 - consulta autenticada; elegibilidade validada no serviço
+                .requestMatchers(HttpMethod.GET, "/vagas-estagio", "/vagas-estagio/*").authenticated()
+                .requestMatchers(HttpMethod.POST, "/vagas-estagio").hasAnyRole("CAEX", "ADMIN", "CEPRO")
+                .requestMatchers(HttpMethod.PUT, "/vagas-estagio/*").hasAnyRole("CAEX", "ADMIN", "CEPRO")
+                .requestMatchers(HttpMethod.DELETE, "/vagas-estagio/*").hasAnyRole("CAEX", "ADMIN", "CEPRO")
 
                 // RF46 - Solicitações de ajustes das ligas
                 .requestMatchers(HttpMethod.POST, "/solicitacoes-ajustes-liga/liga/*").hasAnyRole("CAEX", "ADMIN")

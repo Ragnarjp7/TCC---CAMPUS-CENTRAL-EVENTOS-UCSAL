@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "ligas")
@@ -30,6 +31,12 @@ public class Liga {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private StatusLiga status = StatusLiga.PENDENTE;
+
+    @Column(nullable = false)
+    private boolean ativa = true;
+
+    @Column(name = "data_exclusao")
+    private LocalDateTime dataExclusao;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "curso_id", nullable = false)
@@ -66,6 +73,10 @@ public class Liga {
     }
 
     public Long getId() { return id; }
+    public boolean isAtiva() { return ativa; }
+    public void setAtiva(boolean ativa) { this.ativa = ativa; }
+    public LocalDateTime getDataExclusao() { return dataExclusao; }
+    public void setDataExclusao(LocalDateTime dataExclusao) { this.dataExclusao = dataExclusao; }
     public String getNome() { return nome; }
     public void setNome(String nome) { this.nome = nome; }
     public String getDescricao() { return descricao; }

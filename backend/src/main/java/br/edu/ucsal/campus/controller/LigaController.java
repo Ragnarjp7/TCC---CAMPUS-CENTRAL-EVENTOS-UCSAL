@@ -86,4 +86,13 @@ public class LigaController {
         return ResponseEntity.ok(
                 ligaService.removerOrientador(id, usuario));
     }
+    // RF32 - Exclusão lógica da liga (somente coordenador do curso).
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> excluir(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        ligaService.excluir(id, usuario);
+        return ResponseEntity.noContent().build();
+    }
+
 }

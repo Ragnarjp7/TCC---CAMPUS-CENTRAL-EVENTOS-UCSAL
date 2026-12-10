@@ -28,6 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 @Service
 public class LigaService {
@@ -132,7 +133,7 @@ public class LigaService {
                     "O aluno responsável pela liga é obrigatório");
         }
 
-        if (ligaRepository.existsByNomeIgnoreCase(request.nome().trim())) {
+        if (ligaRepository.existsByNomeIgnoreCaseAndAtivaTrue(request.nome().trim())) {
             throw new IllegalArgumentException(
                     "Já existe uma liga com esse nome");
         }
@@ -262,7 +263,7 @@ public class LigaService {
     @Transactional(readOnly = true)
     public List<DTOLigaResponse> listarPublicas() {
 
-        return ligaRepository.findByStatus(StatusLiga.APROVADA)
+        return ligaRepository.findByAtivaTrueAndStatus(StatusLiga.APROVADA)
                 .stream()
                 .map(DTOLigaResponse::de)
                 .toList();
@@ -275,7 +276,7 @@ public class LigaService {
 
         Curso curso = buscarCursoDoCoordenador(usuario);
 
-        return ligaRepository.findByStatusAndCursoId(
+        return ligaRepository.findByAtivaTrueAndStatusAndCursoId(
                         StatusLiga.PENDENTE,
                         curso.getId())
                 .stream()
@@ -396,10 +397,28 @@ public class LigaService {
         return DTOLigaResponse.de(ligaSalva);
     }
 
+    // RF32 - Exclusão lógica: preserva os vínculos e o histórico da liga.
+    @Transactional
+    public void excluir(Long id, UsuarioAutenticado usuario) {
+        Curso curso = buscarCursoDoCoordenador(usuario);
+        Liga liga = buscarLigaDoCurso(id, curso.getId());
+        liga.setAtiva(false);
+        liga.setDataExclusao(LocalDateTime.now());
+        ligaRepository.save(liga);
+        auditoriaService.registrar(
+                usuario,
+                "EXCLUIR_LOGICAMENTE",
+                "LIGA",
+                liga.getId(),
+                "ativa=true",
+                "ativa=false",
+                "Exclusão lógica da liga " + liga.getNome());
+    }
+
     private Liga buscarLigaDoCurso(Long id, Long cursoId) {
 
-        Liga liga = ligaRepository.findById(id)
-                .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
+        Liga liga = ligaRepository.findByIdAndAtivaTrue(id)
+                .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada ou excluída"));
 
         if (!liga.pertenceAoCurso(cursoId)) {
             throw new AccessDeniedException("Esta liga não pertence ao seu curso");

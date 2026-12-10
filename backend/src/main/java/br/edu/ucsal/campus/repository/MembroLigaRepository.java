@@ -37,6 +37,7 @@ public interface MembroLigaRepository extends JpaRepository<MembroLiga, Long> {
                 WHERE u.id = :usuarioId
                 AND m.liga.id = :ligaId
                 AND m.status = :status
+                AND m.liga.ativa = true
             """)
     Optional<MembroLiga> buscarMembroAtivo(
             @Param("usuarioId") Long usuarioId,
@@ -53,6 +54,7 @@ public interface MembroLigaRepository extends JpaRepository<MembroLiga, Long> {
             JOIN m.aluno a
             WHERE a.usuario.id = :usuarioId
             AND m.status = :status
+                AND m.liga.ativa = true
             """)
     List<MembroLiga> buscarVinculosDoUsuario(
             @Param("usuarioId") Long usuarioId,

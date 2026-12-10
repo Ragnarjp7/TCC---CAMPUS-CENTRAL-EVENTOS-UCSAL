@@ -71,6 +71,10 @@ public class CodigoPresencaService {
                 .orElse(null);
 
         if (codigoExistente != null) {
+            if (!codigoExistente.isAtivo()) {
+                throw new ConflitoException(
+                        "O QR Code deste evento já foi desativado e não pode ser renovado");
+            }
             return DTOCodigoPresencaResponse.de(
                     codigoExistente,
                     gerarImagemQrCode(codigoExistente.getToken()));
@@ -91,6 +95,21 @@ public class CodigoPresencaService {
                 imagemQrCode);
     }
 
+    // Desativa definitivamente o QR Code; a regra de unicidade impede sua renovação.
+    @Transactional
+    public void desativar(Long eventoId, UsuarioAutenticado usuario) {
+        Evento evento = eventoRepository.findById(eventoId)
+                .orElseThrow(() -> new EventoNaoEncontradoException("Evento não encontrado"));
+        validarPermissao(evento, usuario);
+        CodigoPresenca codigo = codigoRepository.findByEventoId(eventoId)
+                .orElseThrow(() -> new ConflitoException("Este evento ainda não possui QR Code"));
+        if (!codigo.isAtivo()) {
+            throw new ConflitoException("O QR Code já está desativado");
+        }
+        codigo.setAtivo(false);
+        codigoRepository.save(codigo);
+    }
+
     private void validarEventoParaGerarCodigo(Evento evento) {
 
         if (evento.getStatus() != Evento.StatusEvento.APROVADO) {
@@ -109,21 +128,24 @@ public class CodigoPresencaService {
 
         LocalDateTime inicio = evento.getDataInicio()
                 .atTime(evento.getHoraInicio());
-
         LocalDateTime fim = evento.getDataFim()
                 .atTime(evento.getHoraFim());
+        LocalDateTime agora = LocalDateTime.now();
 
         if (fim.isBefore(inicio)) {
-            throw new ConflitoException(
-                    "O período do evento está inválido");
+            throw new ConflitoException("O período do evento está inválido");
         }
-
-        LocalDate hoje = LocalDate.now();
-
-        if (hoje.isBefore(evento.getDataInicio())
-                || hoje.isAfter(evento.getDataFim())) {
+        if (!LocalDate.now().equals(evento.getDataInicio())) {
             throw new ConflitoException(
-                    "O QR Code só pode ser gerado em uma data de realização do evento");
+                    "O QR Code só pode ser gerado no primeiro dia de realização do evento");
+        }
+        if (agora.isBefore(inicio)) {
+            throw new ConflitoException(
+                    "O QR Code só pode ser gerado a partir do horário de início do evento");
+        }
+        if (agora.isAfter(fim)) {
+            throw new ConflitoException(
+                    "O período de realização do evento já foi encerrado");
         }
     }
 

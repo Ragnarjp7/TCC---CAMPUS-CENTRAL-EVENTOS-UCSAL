@@ -35,4 +35,12 @@ public class CodigoPresencaController {
 
         return ResponseEntity.ok(resposta);
     }
+    @PostMapping("/{eventoId}/codigo-presenca/desativar")
+    public ResponseEntity<Void> desativar(
+            @PathVariable Long eventoId,
+            @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        codigoPresencaService.desativar(eventoId, usuario);
+        return ResponseEntity.noContent().build();
+    }
+
 }

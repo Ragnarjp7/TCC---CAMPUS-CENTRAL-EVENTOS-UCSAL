@@ -13,7 +13,7 @@ import java.util.Optional;
 
 public interface LigaRepository extends JpaRepository<Liga, Long> {
 
-    boolean existsByNomeIgnoreCase(String nome);
+    boolean existsByNomeIgnoreCaseAndAtivaTrue(String nome);
 
     @EntityGraph(attributePaths = {
             "curso",
@@ -22,7 +22,7 @@ public interface LigaRepository extends JpaRepository<Liga, Long> {
             "alunoResponsavel",
             "alunoResponsavel.usuario"
     })
-    List<Liga> findByStatus(StatusLiga status);
+    List<Liga> findByAtivaTrueAndStatus(StatusLiga status);
 
     @EntityGraph(attributePaths = {
             "curso",
@@ -31,9 +31,8 @@ public interface LigaRepository extends JpaRepository<Liga, Long> {
             "alunoResponsavel",
             "alunoResponsavel.usuario"
     })
-    List<Liga> findByStatusAndCursoId(StatusLiga status, Long cursoId);
+    List<Liga> findByAtivaTrueAndStatusAndCursoId(StatusLiga status, Long cursoId);
 
-    @Override
     @EntityGraph(attributePaths = {
             "curso",
             "orientador",
@@ -41,11 +40,13 @@ public interface LigaRepository extends JpaRepository<Liga, Long> {
             "alunoResponsavel",
             "alunoResponsavel.usuario"
     })
-    Optional<Liga> findById(Long id);
+    Optional<Liga> findByIdAndAtivaTrue(Long id);
 
-    boolean existsByNomeIgnoreCaseAndIdNot(String nome, Long id);
+    boolean existsByNomeIgnoreCaseAndIdNotAndAtivaTrue(String nome, Long id);
+
+    boolean existsByIdAndAtivaTrue(Long id);
 
     // Ligas orientadas pelo professor (usuário) informado
-    @Query("SELECT l.id FROM Liga l WHERE l.orientador.usuario.id = :usuarioId")
+    @Query("SELECT l.id FROM Liga l WHERE l.ativa = true AND l.orientador.usuario.id = :usuarioId")
     List<Long> buscarIdsOrientadasPor(@Param("usuarioId") Long usuarioId);
 }

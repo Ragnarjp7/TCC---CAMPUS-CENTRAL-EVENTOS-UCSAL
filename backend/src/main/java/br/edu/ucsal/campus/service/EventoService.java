@@ -247,7 +247,7 @@ public class EventoService {
         Liga liga = null;
 
         if (request.ligaId() != null) {
-            liga = ligaRepository.findById(request.ligaId())
+            liga = ligaRepository.findByIdAndAtivaTrue(request.ligaId())
                     .orElseThrow(() -> new NaoEncontradoException("Liga não encontrada"));
 
             if (!liga.isAprovada()) {
